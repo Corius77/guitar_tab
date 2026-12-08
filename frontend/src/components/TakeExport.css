@@ -1,0 +1,14 @@
+.tx { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; font-size: 12px; }
+.tx-panel {
+  display: flex; flex-direction: column; gap: 6px; width: 100%;
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 8px;
+}
+/* label ma globalnie flex-direction: column — tu wiersz */
+.tx .tx-row { display: flex; flex-direction: row; align-items: center; gap: 8px; color: var(--text-2); margin: 0; }
+.tx-row > span:first-child { width: 52px; }
+.tx-row select { min-width: 0; flex: 0 1 220px; }
+.tx-row input[type='range'] { flex: 1 1 80px; }
+.tx-val { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+.tx-actions { display: flex; align-items: center; gap: 10px; }
+.tx-link { color: var(--text-2); }
+.tx-link:hover { color: var(--text); }

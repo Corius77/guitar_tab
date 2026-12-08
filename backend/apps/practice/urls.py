@@ -1,5 +1,26 @@
 from django.urls import path
 
+from .journal_views import (
+    CaptureCalibrateView,
+    CaptureSettingsView,
+    CaptureStateView,
+    CaptureToggleView,
+    ExerciseDetailView,
+    ExerciseListView,
+    ExerciseProgressView,
+    JournalDayView,
+    JournalItemDetailView,
+    JournalItemListView,
+    JournalListView,
+    TakeAudioView,
+    TakeDetailView,
+    TakeListView,
+    TakeProcessView,
+    TakeRenderView,
+    TakeStopView,
+    TakeTrackVideoView,
+    TakeVideoView,
+)
 from .views import (
     BarNoteDetailView,
     BarNoteListView,
@@ -24,4 +45,25 @@ urlpatterns = [
     path('songs/<int:song_id>/bar-notes/', BarNoteListView.as_view()),
     path('songs/<int:song_id>/bar-notes/<int:measure>/', BarNoteDetailView.as_view()),
     path('dashboard/', DashboardView.as_view()),
+
+    # Nagrywanie (obraz: przeglądarka, dźwięk: wtyczka VST3) + dziennik
+    path('capture/state/', CaptureStateView.as_view()),
+    path('capture/toggle/', CaptureToggleView.as_view()),
+    path('capture/calibrate/', CaptureCalibrateView.as_view()),
+    path('capture/settings/', CaptureSettingsView.as_view()),
+    path('takes/', TakeListView.as_view()),
+    path('takes/<int:pk>/', TakeDetailView.as_view()),
+    path('takes/<int:pk>/stop/', TakeStopView.as_view()),
+    path('takes/<int:pk>/audio/', TakeAudioView.as_view()),
+    path('takes/<int:pk>/video/', TakeVideoView.as_view()),
+    path('takes/<int:pk>/process/', TakeProcessView.as_view()),
+    path('takes/<int:pk>/render/', TakeRenderView.as_view()),
+    path('takes/<int:pk>/tracks/<int:track_id>/video/', TakeTrackVideoView.as_view()),
+    path('journal/', JournalListView.as_view()),
+    path('journal/<str:day>/', JournalDayView.as_view()),
+    path('journal/<str:day>/items/', JournalItemListView.as_view()),
+    path('journal-items/<int:pk>/', JournalItemDetailView.as_view()),
+    path('exercises/', ExerciseListView.as_view()),
+    path('exercises/<int:pk>/', ExerciseDetailView.as_view()),
+    path('exercises/<int:pk>/progress/', ExerciseProgressView.as_view()),
 ]

@@ -31,6 +31,7 @@ A web app for browsing and practicing guitar tablatures — inspired by Songster
 - **Measure heatmap** below the score — cool → warm → hot color gradient
 - Per-song stats: session count, total time, best BPM%, song coverage
 - **`/progress` dashboard**: streak, total practice time, 12-week activity heatmap, practiced songs list
+- **`/journal` dziennik**: kalendarz-heatmapa, wpis dnia (notatki, nastrój/energia, tagi), ćwiczenia z BPM i minutami, wykres postępu tempa, nagrania wideo z wtyczki VST3 [Guitar Recorder](../guitar_recorder) (iPhone przez Camo + dźwięk z Element) z suwakiem synchronizacji A/V
 
 ## Tech Stack
 
@@ -166,6 +167,24 @@ guitar_tab/
 | `PATCH` | `/api/practice/sessions/{id}/` | End session (with loop event data) |
 | `GET` | `/api/practice/songs/{id}/stats/` | Per-song practice stats |
 | `GET` | `/api/practice/dashboard/` | Overall progress dashboard |
+| `GET` | `/api/practice/journal/?from=&to=` | Journal day summaries + streak |
+| `GET/PUT` | `/api/practice/journal/{YYYY-MM-DD}/` | Journal day (entry, items, takes, tab sessions) |
+| `POST` | `/api/practice/journal/{date}/items/` | Add item (`exercise` / `exercise_name` / `song`, `bpm`, `minutes`) |
+| `PATCH/DELETE` | `/api/practice/journal-items/{id}/` | Edit / remove item |
+| `GET/POST` | `/api/practice/exercises/` | Exercise catalog |
+| `GET` | `/api/practice/exercises/{id}/progress/` | BPM over time |
+| `GET` | `/api/practice/capture/state/?client=plugin\|browser` | Active take + who is online (also a heartbeat) |
+| `POST` | `/api/practice/capture/toggle/` | REC/STOP (journal button, `R` key, plugin footswitch) |
+| `GET` | `/api/practice/takes/?q=` | Latest 50 takes; with `q` every word matches take title / song title / artist (max 100) |
+| `POST` | `/api/practice/takes/` / `takes/{id}/stop/` | Start (optional `title`, `song`) / stop a take |
+| `POST` | `/api/practice/takes/{id}/video/` | Browser: camera video (`video`, `video_started_at`) |
+| `POST` | `/api/practice/takes/{id}/audio/` | Plugin: WAV (`audio`, `audio_started_at`, …) |
+| `POST` | `/api/practice/takes/{id}/process/` | Mux now without waiting for the missing part |
+| `POST` | `/api/practice/takes/{id}/render/` | Export MP4: video + chosen plugin track + tab audio rendered in the browser (`track`, `plugin_gain`, `tab_gain`, `tab_audio`) |
+| `POST` | `/api/practice/takes/{id}/tracks/{track_id}/video/` | MP4 of the take with another plugin track (DI, Amp…) as audio — built on demand, cached |
+| `GET/PATCH/DELETE` | `/api/practice/takes/{id}/` | Take detail; changing `av_offset_ms` re-muxes; PATCH also takes the tab fragment (`measure_start/end`, `loop`, `bpm`, `track_index`, `tab_timeline`) |
+| `GET/PUT` | `/api/practice/capture/settings/` | Default A/V offset |
+| `POST` | `/api/practice/capture/calibrate/` | A/V calibration: camera recording of screen flashes (`video`, `video_started_at`, `flashes`) → camera delay, saved as the default offset |
 | `GET` | `/api/practice/songs/{id}/bar-notes/` | Bar notes for a song |
 | `PUT` | `/api/practice/songs/{id}/bar-notes/{bar}/` | Save a bar note (empty text deletes it) |
 | `DELETE` | `/api/practice/songs/{id}/bar-notes/{bar}/` | Delete a bar note |
@@ -188,7 +207,24 @@ guitar_tab/
 | `[` / `]` | Loop start −1 / +1 |
 | `{` / `}` | Loop end −1 / +1 |
 | `N` | Note for the current bar |
+| `V` | Show / hide YouTube video |
+| `K` | AUTO-REC — record a video take to the journal on every Play |
+| `P` | Hide / show the camera preview (recording keeps going) — also on `/journal` |
+| `O` | Hide / show the floating AUTO-REC panel (recording keeps going; REC button blinks while a take records) |
 
 ## License
 
 MIT
+
+## Nagrywanie treningów (kamera w przeglądarce + wtyczka VST3)
+
+Obraz nagrywa strona `/journal` (kamera, np. iPhone przez Camo), dźwięk wtyczka [Guitar Recorder](../guitar_recorder) w Element. Backend trzyma stan nagrania i skleja oba kawałki ffmpegiem (`ffmpeg` w PATH). W `backend/.env`:
+
+```
+PLUGIN_TOKEN=<losowy ciąg>        # ten sam wpisujesz w ustawieniach wtyczki
+# opcjonalnie: FFMPEG_PATH=..., CAPTURE_ENCODER=h264_amf, PLUGIN_USER=<login>, JOURNAL_TZ=Europe/Warsaw
+```
+
+**AUTO-REC na tabie** (przycisk REC w pasku playera, klawisz `K`): każde Play nagrywa osobny take z utworem i nagranym fragmentem (takty, pętla, tempo, przebieg pozycji w tabie). W `/journal` nagrania są pogrupowane utwór → fragment → podejścia. Pod wideo widać nagrany fragment tabu z kursorem, który idzie za nagraniem. Opcjonalnie syntezator gra tab pod nagraniem.
+
+Szczegóły: `../guitar_recorder/README.md`.

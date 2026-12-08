@@ -8,12 +8,14 @@ import {
 } from '../audio/recorder'
 import { getRecordings, uploadRecording, deleteRecording } from '../api/practice'
 import { IconMic, IconClose, IconStop, IconRecDot, IconTrash, IconDownload } from './icons'
+import { fileLink, safeName, stamp } from '../utils/downloadName'
 
 const LS_DEVICE_KEY = 'guitarTab.recDeviceId'
 const LS_FORMAT_KEY = 'guitarTab.recFormat'
 
 export default function RecordingPanel({
   songId,
+  songTitle,
   user,
   bpmPercent,
   onStartPlayback,
@@ -275,9 +277,12 @@ export default function RecordingPanel({
                       <audio className="at-rec-item-audio" src={r.file_url} controls preload="none" />
                     )}
                     <div className="at-rec-item-actions">
-                      {r.file_url && (
-                        <a className="at-rec-item-link" href={r.file_url} download target="_blank" rel="noreferrer"><IconDownload /></a>
-                      )}
+                      {r.file_url && (() => {
+                        const base = safeName(`${songTitle || 'nagranie'} ${stamp(r.created_at)}`
+                          + (r.bpm_percent != null ? ` ${Math.round(r.bpm_percent)}proc` : ''))
+                        const l = fileLink(r.file_url, base, '', r.format || 'webm')
+                        return <a className="at-rec-item-link" href={l.href} download={l.name} title={`Pobierz\n${l.name}`}><IconDownload /></a>
+                      })()}
                       <button className="at-rec-item-del" onClick={() => handleDelete(r.id)} title="Usuń"><IconTrash /></button>
                     </div>
                   </li>

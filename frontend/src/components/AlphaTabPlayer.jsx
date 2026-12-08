@@ -3,7 +3,9 @@ import './AlphaTabPlayer.css'
 import KeyboardShortcutsModal from './KeyboardShortcutsModal'
 import RecordingPanel from './RecordingPanel'
 import RiffsModal from './RiffsModal'
-import { IconPlay, IconPause, IconStop, IconDrum, IconReset, IconLoop, IconClose, IconBookmark, IconWarning, IconMusicNote, IconEdit, IconTrash } from './icons'
+import AutoTakeRecorder from './AutoTakeRecorder'
+import { toggleAutoTakePanel, togglePreviewHidden, useAutoTakePanelHidden } from '../hooks/useCameraCapture'
+import { IconPlay, IconPause, IconStop, IconDrum, IconReset, IconLoop, IconClose, IconBookmark, IconWarning, IconMusicNote, IconEdit, IconTrash, IconEye } from './icons'
 import { paintBarHeat, clearBarHeat, paintLoopRange, paintBarNotes, BAR_NOTE_CLASS } from './barHeatOverlay'
 import { RAMP_GRADIENT_CSS, makeIntensityAt, songProgress, LEARNED_PLAYS } from '../utils/practiceHeat'
 import { useAuth } from '../context/AuthContext'
@@ -293,6 +295,17 @@ function saveCountInPref(on) {
   try { localStorage.setItem(COUNT_IN_STORAGE_KEY, on ? 'true' : 'false') } catch {}
 }
 
+// ── AUTO-REC: każde Play = take wideo do dziennika ─────────────────────────
+const AUTO_TAKE_STORAGE_KEY = 'guitarTab.autoTake'
+
+function loadAutoTakePref() {
+  try { return localStorage.getItem(AUTO_TAKE_STORAGE_KEY) === 'true' } catch { return false }
+}
+
+function saveAutoTakePref(on) {
+  try { localStorage.setItem(AUTO_TAKE_STORAGE_KEY, on ? 'true' : 'false') } catch {}
+}
+
 // ── Kolorowanie ostatnio ćwiczonych taktów na tabulaturze ──────────────────
 const BAR_HEAT_STORAGE_KEY = 'guitarTab.barHeat'
 
@@ -338,7 +351,7 @@ function applyMixToApi(at, score, solo, backing, idx) {
 }
 
 // ── Component ──────────────────────────────────────────────────────────────
-export default function AlphaTabPlayer({ fileUrl, songId, stats, onStatsChange, countInApiRef, onCountInChange }) {
+export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onStatsChange, countInApiRef, onCountInChange }) {
   const containerRef = useRef(null)
   const apiRef = useRef(null)
   const originalBpmRef = useRef(null)
@@ -476,6 +489,14 @@ export default function AlphaTabPlayer({ fileUrl, songId, stats, onStatsChange, 
   const [countInOn, setCountInOn] = useState(loadCountInPref)
   const [countingIn, setCountingIn] = useState(false)
 
+  // AUTO-REC — przy każdym Play take wideo do dziennika (AutoTakeRecorder)
+  const [autoTakeOn, setAutoTakeOn] = useState(loadAutoTakePref)
+  const [autoTakeRecording, setAutoTakeRecording] = useState(false)   // trwa take (kropka na REC)
+  const autoTakePanelHidden = useAutoTakePanelHidden()
+  // Przebieg pozycji w tabie w trakcie take'a: null = nie nagrywamy.
+  // { points: [[epoch_ms, tick, playing, speed]], minBar, maxBar, loopAlways, loopStart, loopEnd }
+  const takeTimelineRef = useRef(null)
+
   useEffect(() => { metronomeOnRef.current = metronomeOn; saveMetroOnPref(metronomeOn) }, [metronomeOn])
   useEffect(() => { metronomeVolumeRef.current = metronomeVolume; saveVolume(METRO_VOLUME_STORAGE_KEY, metronomeVolume) }, [metronomeVolume])
   useEffect(() => { readyRef.current = ready }, [ready])
@@ -538,6 +559,61 @@ export default function AlphaTabPlayer({ fileUrl, songId, stats, onStatsChange, 
   }
   const toggleBarHeatRef = useRef(toggleBarHeat)
   toggleBarHeatRef.current = toggleBarHeat
+
+  const toggleAutoTake = () => {
+    setAutoTakeOn(prev => {
+      const next = !prev
+      saveAutoTakePref(next)
+      return next
+    })
+  }
+  const toggleAutoTakeRef = useRef(toggleAutoTake)
+  toggleAutoTakeRef.current = toggleAutoTake
+  const autoTakeOnRef = useRef(autoTakeOn)
+  autoTakeOnRef.current = autoTakeOn
+
+  // ── Przebieg taba dla take'a (pod wideo w dzienniku) ──────────────────────
+  // Punkty co takt + przy każdym skoku (zawinięcie pętli, przewinięcie) + pauza/start
+  // + zmiana tempa. Dziennik interpoluje między nimi (utils/takeTimeline.js).
+  const pushTimelinePoint = (tick, playingFlag) => {
+    const tl = takeTimelineRef.current
+    const at = apiRef.current
+    if (!tl || !at) return
+    const t = tick ?? (lastTickRef.current >= 0 ? lastTickRef.current : at.tickPosition) ?? 0
+    tl.points.push([Date.now(), Math.round(t), playingFlag ? 1 : 0, Math.round((at.playbackSpeed || 1) * 10000) / 10000])
+  }
+  const pushTimelinePointRef = useRef(pushTimelinePoint)
+  pushTimelinePointRef.current = pushTimelinePoint
+
+  const beginTakeTimeline = () => {
+    takeTimelineRef.current = {
+      points: [], minBar: null, maxBar: null,
+      loopAlways: loopOnRef.current, loopStart: loopStartRef.current, loopEnd: loopEndRef.current,
+    }
+    pushTimelinePoint(apiRef.current?.tickPosition, playingRef.current)
+  }
+
+  const endTakeTimeline = () => {
+    const tl = takeTimelineRef.current
+    if (!tl) return null
+    pushTimelinePoint(undefined, playingRef.current)
+    takeTimelineRef.current = null
+    // Pętla przez cały take na tym samym zakresie → fragment = pętla
+    const loopKept = tl.loopAlways && loopOnRef.current
+      && tl.loopStart === loopStartRef.current && tl.loopEnd === loopEndRef.current
+    const [ms, me] = loopKept ? [tl.loopStart, tl.loopEnd] : [tl.minBar, tl.maxBar]
+    return {
+      tab_timeline: tl.points,
+      measure_start: ms ?? null,
+      measure_end: me ?? null,
+      loop: loopKept,
+      bpm: bpmRef.current ? Math.round(bpmRef.current) : null,
+      track_index: selectedTrackIndexRef.current,
+      // Co grał tab — domyślny miks przy eksporcie nagrania z dźwiękiem tabu
+      tab_mix: selectedTrackIndexRef.current == null ? 'all'
+        : soloTrackRef.current ? 'solo' : backingTrackRef.current ? 'backing' : 'all',
+    }
+  }
 
   // Pokrycie utworu i pierwszy takt, którego jeszcze nie poznałeś
   const progressInfo = useMemo(
@@ -744,6 +820,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, stats, onStatsChange, 
 
           // Auto-start sesji przy pierwszym Play
           if (isPlaying) startSessionIfNeededRef.current()
+          if (takeTimelineRef.current) pushTimelinePointRef.current(at.tickPosition, isPlaying)
         })
 
         at.playerPositionChanged.on((e) => {
@@ -773,6 +850,19 @@ export default function AlphaTabPlayer({ fileUrl, songId, stats, onStatsChange, 
             if (playingRef.current && (bar !== currentBarRef.current || jumpedBack)) {
               liveBarsRef.current.set(bar, (liveBarsRef.current.get(bar) ?? 0) + 1)
               setLiveBarsTick(t => t + 1)
+            }
+            // Take wideo: przebieg pozycji (skok = punkt przed i po, żeby nie interpolować przez niego)
+            const tl = takeTimelineRef.current
+            if (tl && playingRef.current) {
+              if (jumpedBack && lastTickRef.current >= 0) {
+                pushTimelinePointRef.current(lastTickRef.current, true)
+                pushTimelinePointRef.current(tick, true)
+              } else if (bar !== currentBarRef.current) {
+                pushTimelinePointRef.current(tick, true)
+              }
+              tl.minBar = tl.minBar == null ? bar : Math.min(tl.minBar, bar)
+              tl.maxBar = tl.maxBar == null ? bar : Math.max(tl.maxBar, bar)
+              if (!loopOnRef.current) tl.loopAlways = false
             }
             currentBarRef.current = bar
             lastTickRef.current = tick
@@ -1191,6 +1281,24 @@ export default function AlphaTabPlayer({ fileUrl, songId, stats, onStatsChange, 
           clearLoopRef.current()
           break
 
+        // ── AUTO-REC (take wideo do dziennika przy każdym Play) ──────
+        case 'k':
+        case 'K':
+          toggleAutoTakeRef.current()
+          break
+
+        // Ukryj/pokaż podgląd kamery AUTO-REC (nagrywanie działa dalej)
+        case 'p':
+        case 'P':
+          if (autoTakeOnRef.current) togglePreviewHidden()
+          break
+
+        // Schowaj/pokaż całe okienko AUTO-REC (nagrywanie działa dalej)
+        case 'o':
+        case 'O':
+          if (autoTakeOnRef.current) toggleAutoTakePanel()
+          break
+
         // ── Pętla — sterowanie zakresem ───────────────────────────────
         // [ / ] → loopStart ±1
         case '[':
@@ -1278,6 +1386,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, stats, onStatsChange, 
     setBpmInput(String(clamped))
     if (apiRef.current && originalBpmRef.current) {
       apiRef.current.playbackSpeed = clamped / originalBpmRef.current
+      if (takeTimelineRef.current) pushTimelinePoint(undefined, playingRef.current)
     }
     saveBpm(songId, clamped)
     return clamped
@@ -2081,6 +2190,20 @@ export default function AlphaTabPlayer({ fileUrl, songId, stats, onStatsChange, 
             )}
           </div>
 
+          <div className="at-autotake-group">
+            <button
+              className={`at-track-solo at-autotake-btn ${autoTakeOn ? 'at-track-solo--on' : ''} ${autoTakeOn && autoTakeRecording ? 'is-recording' : ''}`}
+              onClick={toggleAutoTake}
+              title={autoTakeOn
+                ? `AUTO-REC ON${autoTakeRecording ? ' — nagrywa' : ''} — każde Play nagrywa take wideo do dziennika; klik = wyłącz kamerę (K)`
+                : 'AUTO-REC — automatycznie nagrywaj wideo (kamera + dźwięk z wtyczki) do dziennika przy każdym Play (K)'}
+            ><span className="at-autotake-dot" />REC</button>
+            {autoTakeOn && autoTakePanelHidden && (
+              <button className="at-track-solo at-autotake-show" onClick={toggleAutoTakePanel}
+                title="Pokaż okienko AUTO-REC (O)"><IconEye /></button>
+            )}
+          </div>
+
           {/* Solo / podkład — tylko gdy plik ma więcej niż jedną ścieżkę */}
           {tracks.length > 1 && (
             <div className="at-track-mix">
@@ -2320,6 +2443,18 @@ export default function AlphaTabPlayer({ fileUrl, songId, stats, onStatsChange, 
         <div ref={containerRef} className={`at-surface ${loading ? 'is-loading' : ''}`} />
       </div>
     </div>
+
+    {autoTakeOn && user && (
+      <AutoTakeRecorder
+        active={playing || countingIn}
+        songId={songId}
+        songTitle={songTitle}
+        beginTimeline={beginTakeTimeline}
+        endTimeline={endTakeTimeline}
+        onClose={toggleAutoTake}
+        onRecordingChange={setAutoTakeRecording}
+      />
+    )}
     </>
   )
 }

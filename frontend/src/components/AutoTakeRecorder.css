@@ -1,0 +1,63 @@
+/* ── AUTO-REC: pływający podgląd kamery na tabie ──────────────────── */
+.atr {
+  position: fixed; top: 72px; right: 16px; z-index: 60;
+  width: 300px; max-width: calc(100vw - 32px);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); box-shadow: 0 8px 28px #0007;
+  font-size: 12px; overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.atr.is-collapsed { width: auto; }
+.atr.is-rec { border-color: #d9483b; box-shadow: 0 0 0 1px #d9483b55, 0 8px 28px #0007; }
+
+.atr-head { display: flex; align-items: stretch; }
+.atr-toggle {
+  flex: 1; display: flex; align-items: center; gap: 7px; min-width: 0;
+  background: transparent; border: none; color: var(--text-2);
+  padding: 7px 10px; cursor: pointer; font: inherit; text-align: left;
+}
+.atr-toggle:hover { background: var(--surface-hover); color: var(--text); }
+.atr-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; }
+.atr.is-rec .atr-dot { background: #d9483b; animation: atr-blink 1s steps(2) infinite; }
+@keyframes atr-blink { 50% { opacity: 0.2; } }
+.atr-label { font-weight: 700; letter-spacing: 0.06em; font-size: 10px; }
+.atr-status { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.atr.is-rec .atr-status { color: #f08a7e; font-weight: 600; }
+.atr-warn { color: #d9a441; white-space: nowrap; }
+.atr-up { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.atr-close {
+  background: transparent; border: none; color: var(--text-muted);
+  padding: 0 9px; cursor: pointer; display: flex; align-items: center;
+}
+.atr-close:hover { color: var(--text); background: var(--surface-hover); }
+.atr-eye {
+  background: transparent; border: none; color: var(--text-muted);
+  padding: 0 7px; cursor: pointer; display: flex; align-items: center; font-size: 14px;
+}
+.atr-eye:hover { color: var(--text); background: var(--surface-hover); }
+.atr-eye.is-hidden { color: var(--accent); }
+.atr-preview-hidden {
+  background: var(--surface-2); border: 1px dashed var(--border); border-radius: var(--radius);
+  color: var(--text-muted); font: inherit; padding: 8px; cursor: pointer; text-align: center;
+}
+.atr-preview-hidden:hover { color: var(--text); }
+
+.atr-body { padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; }
+.atr-preview { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius); overflow: hidden; }
+.atr-preview video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.atr-info { position: absolute; bottom: 5px; right: 5px; background: #0008; color: #ddd; font-size: 10px; padding: 1px 6px; border-radius: 9px; }
+.atr-row select {
+  width: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); font: inherit; padding: 4px 6px;
+}
+.atr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; color: var(--text-2); }
+.atr-list li::before { content: '● '; font-size: 9px; }
+.atr-list .ok::before { color: #5fae6e; }
+.atr-list .warn::before { color: #d9a441; }
+.atr-list .bad::before { color: #d9483b; }
+.atr-list .muted { color: var(--text-muted); }
+.atr-list .muted::before { content: ''; }
+.atr-error { padding: 6px 10px; color: #f08a7e; border-top: 1px solid var(--border); }
+
+.atr--hidden-msg { display: flex; align-items: stretch; width: auto; }
+.atr--hidden-msg .atr-error { border-top: none; flex: 1; }

@@ -5,6 +5,7 @@ import UploadModal from './UploadModal'
 import HomePage from '../pages/HomePage'
 import PlayerPage from '../pages/PlayerPage'
 import ProgressPage from '../pages/ProgressPage'
+import JournalPage from '../pages/JournalPage'
 import { LibraryProvider, useLibrary } from '../context/LibraryContext'
 import { PlayerProvider } from '../context/PlayerContext'
 import { useAuth } from '../context/AuthContext'
@@ -46,6 +47,7 @@ function LayoutInner() {
           <Route path="/" element={<HomePage />} />
           <Route path="/player/:id" element={<PlayerPage />} />
           <Route path="/progress" element={<RequireAuth><ProgressPage /></RequireAuth>} />
+          <Route path="/journal" element={<RequireAuth><JournalPage /></RequireAuth>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

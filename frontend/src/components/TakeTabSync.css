@@ -1,0 +1,24 @@
+/* ── Tab pod nagraniem w dzienniku ─────────────────────────────── */
+.tts { border-top: 1px dashed var(--border); padding-top: 10px; }
+.tts-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; }
+.tts-label { color: var(--text-2); font-weight: 600; }
+.tts-muted { color: var(--text-muted); }
+.tts-synth {
+  background: var(--surface-3); border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text-muted); font-size: 11px; font-weight: 600; padding: 4px 10px; cursor: pointer;
+}
+.tts-synth:hover { color: var(--text); border-color: var(--border-2); }
+.tts-synth.on { color: #9bb6c8; border-color: #6f93b060; box-shadow: 0 0 10px #6f93b030; }
+.tts-bar input[type='range'] { width: 120px; }
+.tts-score {
+  position: relative; min-height: 90px; max-height: 420px; overflow: auto;
+  background: #f7f3ea; border-radius: var(--radius);
+}
+.tts-loading, .tts-error {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 12px; color: #555;
+}
+.tts-error { color: #b0392e; }
+.tts-score .at-cursor-bar { background: rgba(217, 72, 59, 0.15); }
+.tts-score .at-cursor-beat { background: rgba(217, 72, 59, 0.8); width: 3px; }
+.tts-score .at-highlight * { fill: #d9483b; stroke: #d9483b; }

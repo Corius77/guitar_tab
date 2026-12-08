@@ -1,0 +1,11 @@
+.avc-toggle { align-self: flex-start; font-size: 12px; }
+.avc { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-2);
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; }
+.avc p { margin: 0; }
+.avc ul { margin: 0; padding-left: 18px; }
+.avc-ok { color: var(--green, #5fae6e); }
+.avc-err { color: #d9483b; }
+
+/* Plansza błysków — tło przełącza JS (czarny/biały), bez przejść */
+.avc-overlay { position: fixed; inset: 0; z-index: 10000; background: #000; cursor: none; }
+.avc-overlay-hint { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: #333; }

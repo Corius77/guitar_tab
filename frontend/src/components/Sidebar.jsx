@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useLibrary } from '../context/LibraryContext'
 import { usePlayer } from '../context/PlayerContext'
 import { useAuth } from '../context/AuthContext'
-import { IconGuitar, IconChartLine, IconSearch, IconPlus, IconMusicNote } from './icons'
+import { IconGuitar, IconBook, IconChartLine, IconSearch, IconPlus, IconMusicNote } from './icons'
 import './Sidebar.css'
 
 const ORDERING_OPTIONS = [
@@ -52,6 +52,11 @@ export default function Sidebar({ collapsed, onToggle }) {
             className={`sb-icon-item ${location.pathname === '/progress' ? 'active' : ''}`}
             title="Progresja"
           ><IconChartLine /></Link>
+          <Link
+            to="/journal"
+            className={`sb-icon-item ${location.pathname === '/journal' ? 'active' : ''}`}
+            title="Dziennik"
+          ><IconBook /></Link>
         </div>
       </aside>
     )
@@ -129,6 +134,10 @@ export default function Sidebar({ collapsed, onToggle }) {
           to="/progress"
           className={`sb-bottom-link ${location.pathname === '/progress' ? 'active' : ''}`}
         ><IconChartLine /> Progresja</Link>
+        <Link
+          to="/journal"
+          className={`sb-bottom-link ${location.pathname === '/journal' ? 'active' : ''}`}
+        ><IconBook /> Dziennik</Link>
 
         {user ? (
           <div className="sb-user">

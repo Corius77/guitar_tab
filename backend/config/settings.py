@@ -126,3 +126,20 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 52428800   # 50 MB
 FILE_UPLOAD_MAX_MEMORY_SIZE = 52428800   # 50 MB
 
 ALLOWED_SONG_EXTENSIONS = ['.gp5', '.gpx', '.gp4', '.gp3', '.gp']
+
+# ── Nagrywanie treningów (kamera w przeglądarce + wtyczka VST3) ──────────────────────────────
+# Strefa, w której liczymy "dzień" w dzienniku (TIME_ZONE zostaje UTC).
+JOURNAL_TZ = config('JOURNAL_TZ', default='Europe/Warsaw')
+
+CAPTURE = {
+    # Obraz nagrywa przeglądarka, dźwięk wtyczka — ffmpeg tylko skleja.
+    'FFMPEG_PATH': config('FFMPEG_PATH', default='ffmpeg'),
+    # Pusty = autowybór przy przekodowaniu VP8/VP9 (nvenc → qsv → amf → libx264)
+    'ENCODER': config('CAPTURE_ENCODER', default=''),
+    'DEFAULT_AV_OFFSET_MS': config('DEFAULT_AV_OFFSET_MS', default=0, cast=int),
+}
+
+# Token dla pluginu (nagłówek X-Plugin-Token). Pusty = plugin wyłączony.
+PLUGIN_TOKEN = config('PLUGIN_TOKEN', default='')
+# Login usera, jako który działa plugin. Pusty = pierwszy superuser.
+PLUGIN_USER = config('PLUGIN_USER', default='')

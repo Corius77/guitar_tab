@@ -201,3 +201,34 @@ export const IconWarning = (p) => (
     <circle cx="12" cy="17.2" r="0.6" fill="currentColor" stroke="none" />
   </Svg>
 )
+
+export const IconBook = (p) => (
+  <Svg {...p}>
+    <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v16H5.5A1.5 1.5 0 0 0 4 20.5z" />
+    <path d="M4 20.5A1.5 1.5 0 0 0 5.5 22H20v-3" />
+    <path d="M8 7h8M8 11h6" />
+  </Svg>
+)
+
+// ── Podgląd kamery ───────────────────────────────────────────────────────────
+export const IconEye = (p) => (
+  <Svg {...p}>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+)
+
+export const IconEyeOff = (p) => (
+  <Svg {...p}>
+    <path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.9 3.9" />
+    <path d="M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6" />
+    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+    <line x1="2" y1="2" x2="22" y2="22" />
+  </Svg>
+)
+
+export const IconMinimize = (p) => (
+  <Svg {...p}>
+    <line x1="5" y1="19" x2="19" y2="19" />
+  </Svg>
+)

@@ -1015,3 +1015,13 @@
 @media (max-width: 640px) {
   .at-stuck-panel { left: 12px; right: 12px; width: auto; }
 }
+
+/* ── AUTO-REC (take wideo do dziennika przy każdym Play) ─────────── */
+.at-autotake-btn { display: inline-flex; align-items: center; gap: 5px; }
+.at-autotake-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: 0.6; }
+.at-autotake-btn.at-track-solo--on { color: #f08a7e; border-color: #d9483b80; box-shadow: 0 0 10px #d9483b30; }
+.at-autotake-btn.at-track-solo--on .at-autotake-dot { background: #d9483b; opacity: 1; }
+.at-autotake-btn.is-recording .at-autotake-dot { animation: at-autotake-blink 1s steps(2) infinite; }
+@keyframes at-autotake-blink { 50% { opacity: 0.2; } }
+.at-autotake-group { display: inline-flex; gap: 4px; }
+.at-autotake-show { display: inline-flex; align-items: center; }

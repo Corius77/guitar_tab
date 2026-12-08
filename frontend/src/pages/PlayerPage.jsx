@@ -379,6 +379,7 @@ export default function PlayerPage() {
       <AlphaTabPlayer
         fileUrl={song.tab_file_url}
         songId={song.id}
+        songTitle={song.title}
         stats={stats}
         onStatsChange={fetchStats}
         countInApiRef={countInApiRef}
