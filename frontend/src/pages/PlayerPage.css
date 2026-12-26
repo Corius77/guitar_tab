@@ -381,3 +381,9 @@
 .btn-danger:hover { background: #b86a3e28; box-shadow: 0 0 12px #b86a3e25; }
 .btn-danger:disabled { opacity: 0.45; cursor: default; }
 
+
+.tag-backing { cursor: pointer; }
+.tag-backing.active { background: var(--accent, #6c5ce7); color: #fff; }
+.yt-backing-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 0.85rem; border-top: 1px solid rgba(255,255,255,.08); }
+.yt-backing-bar button { font: inherit; }
+.yt-backing-err { color: #ff7675; }

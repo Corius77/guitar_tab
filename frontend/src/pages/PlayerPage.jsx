@@ -1,9 +1,10 @@
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
-import { getSong, deleteSong, playSong, addSongVideo, deleteSongVideo, updateSongVideo } from '../api/songs'
+import { getSong, deleteSong, playSong, addSongVideo, deleteSongVideo, updateSongVideo, ensureBackingAudio } from '../api/songs'
 import { getSongStats } from '../api/practice'
 import AlphaTabPlayer from '../components/AlphaTabPlayer'
 import HeatmapModal from '../components/HeatmapModal'
+import { autoSyncBacking } from '../utils/autoSyncBacking'
 import { useAuth } from '../context/AuthContext'
 import { useLibrary } from '../context/LibraryContext'
 import { IconPlay, IconVideo, IconPlus, IconEdit, IconClose, IconChartBar, IconChevronLeft } from '../components/icons'
@@ -33,6 +34,16 @@ export default function PlayerPage() {
   const ytCountInCancelRef = useRef(null)
   const [ytCountInOn, setYtCountInOn] = useState(false)
   const [ytCountingIn, setYtCountingIn] = useState(false)
+
+  // Backing track z YT zamiast syntezatora (klucz guitarTab.backingYt, skrót Y)
+  const [backingOn, setBackingOn] = useState(() => localStorage.getItem('guitarTab.backingYt') === 'true')
+  const [syncState, setSyncState] = useState(null) // { videoId, stage, progress, error }
+  const [backingAudioErr, setBackingAudioErr] = useState(null)
+  // URL tabu dla playera — z wersją (updated_at), żeby po edycji przeglądarka nie dała
+  // starego pliku z cache. Ustawiany przy wczytaniu utworu, NIE po zapisie z edytora
+  // (model w playerze już jest zmieniony, przeładowanie tylko zgubiłoby pozycję).
+  const [tabUrl, setTabUrl] = useState(null)
+  useEffect(() => { localStorage.setItem('guitarTab.backingYt', String(backingOn)) }, [backingOn])
 
   const getYouTubeId = (url) => {
     if (!url) return null
@@ -88,6 +99,57 @@ export default function PlayerPage() {
   }
 
   const videos = song?.videos
+  // film do backing tracka: zaznaczony i zsynchronizowany (aktywna karta ma pierwszeństwo)
+  const isBackingReady = (v) => v?.is_backing && v.sync_points?.length > 0
+  const backingVideo = isBackingReady(videos?.[activeVideoIndex]) ? videos[activeVideoIndex] : videos?.find(isBackingReady)
+  const backingYtId = getYouTubeId(backingVideo?.url)
+  const backingAudioUrl = backingVideo?.backing_audio_url || null
+  const backingActive = backingOn && !!backingYtId && !!backingAudioUrl
+  const backingSyncPoints = backingVideo?.sync_points
+  const backingProp = useMemo(
+    () => (backingActive ? { audioUrl: backingAudioUrl, syncPoints: backingSyncPoints } : null),
+    [backingActive, backingAudioUrl, backingSyncPoints],
+  )
+
+  const patchVideo = (data) => setSong(prev => ({ ...prev, videos: prev.videos.map(v => v.id === data.id ? data : v) }))
+
+  // Sync zrobiony starszą wersją (sam WAV do analizy) → dociągnij audio do odsłuchu
+  const backingVideoIdNum = backingVideo?.id
+  useEffect(() => {
+    if (!backingOn || !backingVideoIdNum || backingAudioUrl) return
+    let cancelled = false
+    setBackingAudioErr(null)
+    ensureBackingAudio(backingVideoIdNum)
+      .then(({ data }) => { if (!cancelled) patchVideo(data) })
+      .catch((e) => { if (!cancelled) setBackingAudioErr(e?.response?.data?.detail || 'Nie udało się pobrać audio filmu.') })
+    return () => { cancelled = true }
+  }, [backingOn, backingVideoIdNum, backingAudioUrl])
+
+  const handleToggleBackingFlag = async (video) => {
+    try {
+      const { data } = await updateSongVideo(video.id, { is_backing: !video.is_backing })
+      patchVideo(data)
+    } catch {
+      alert('Nie udało się zmienić ustawienia.')
+    }
+  }
+
+  const handleAutoSync = async (video) => {
+    setSyncState({ videoId: video.id, stage: 'Start…', progress: 0 })
+    try {
+      const data = await autoSyncBacking({
+        fileUrl: song.tab_file_url,
+        videoId: video.id,
+        onStage: (stage) => setSyncState(st => ({ ...st, stage })),
+        onProgress: (progress) => setSyncState(st => st && ({ ...st, progress })),
+      })
+      patchVideo(data)
+      setSyncState(null)
+    } catch (e) {
+      const msg = e?.response?.data?.detail || e?.message || 'Synchronizacja nie powiodła się.'
+      setSyncState({ videoId: video.id, error: msg })
+    }
+  }
   const activeVideo = videos?.[activeVideoIndex]
   const activeVideoId = getYouTubeId(activeVideo?.url)
 
@@ -225,6 +287,7 @@ export default function PlayerPage() {
       .then(({ data }) => {
         if (cancelled) return
         setSong(data)
+        setTabUrl(data.tab_file_url ? `${data.tab_file_url}?v=${encodeURIComponent(data.updated_at || '')}` : null)
         playSong(id).then(() => touchSong(Number(id))).catch(() => {})
       })
       .catch(() => { if (!cancelled) setError('Tab not found.') })
@@ -242,6 +305,10 @@ export default function PlayerPage() {
       const tag = document.activeElement?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
 
+      if (e.key.toLowerCase() === 'y' && backingYtId) {
+        setBackingOn(on => !on)
+        return
+      }
       if (e.key.toLowerCase() === 'v') {
         if (song?.videos?.length > 0) {
           if (showYoutube) {
@@ -255,7 +322,7 @@ export default function PlayerPage() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [showYoutube, song?.videos, handleCloseYoutube])
+  }, [showYoutube, song?.videos, handleCloseYoutube, backingYtId])
 
   const handleDelete = async () => {
     if (!window.confirm(`Delete "${song.title}"?`)) return
@@ -316,6 +383,21 @@ export default function PlayerPage() {
               <IconPlus /> Add YouTube Video
             </button>
           )}
+          {backingYtId && (
+            <button
+              className={`tag tag-backing ${backingOn ? 'active' : ''}`}
+              onClick={(e) => { setBackingOn(on => !on); e.currentTarget.blur() }}
+              title={backingAudioErr
+                ? `Backing track: ${backingAudioErr}`
+                : backingOn
+                  ? (backingAudioUrl
+                    ? 'Backing track z YouTube włączony — zamiast syntezatora gra audio filmu, idzie za tabem (Y)'
+                    : 'Pobieram audio filmu…')
+                  : 'Graj do audio z filmu YouTube zamiast syntezatora; pętle, BPM i metronom działają jak zwykle (Y)'}
+            >
+              <IconVideo /> {backingOn && !backingAudioUrl && !backingAudioErr ? 'Backing YT…' : 'Backing YT'}
+            </button>
+          )}
           {isOwner && song.videos?.length > 0 && (
             <button className="tag tag-edit" onClick={handleAddYoutube} title="Add Another Video">
               <IconPlus />
@@ -369,6 +451,32 @@ export default function PlayerPage() {
               >1·2·3·4</button>
               <button className="player-youtube-close" onClick={handleCloseYoutube}><IconClose /></button>
             </div>
+            {activeVideo && isOwner && (
+              <div className="yt-backing-bar">
+                <label title="Użyj audio tego filmu jako podkładu pod tab zamiast syntezatora">
+                  <input type="checkbox" checked={!!activeVideo.is_backing} onChange={() => handleToggleBackingFlag(activeVideo)} /> Backing track
+                </label>
+                {activeVideo.is_backing && (
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    disabled={syncState && !syncState.error}
+                    onClick={() => handleAutoSync(activeVideo)}
+                    title="Pobiera audio filmu i automatycznie dopasowuje do niego takty tabu"
+                  >
+                    {activeVideo.sync_points?.length ? 'Synchronizuj ponownie' : 'Synchronizuj'}
+                  </button>
+                )}
+                {syncState?.videoId === activeVideo.id && !syncState.error && (
+                  <span>{syncState.stage} {syncState.progress ? `${Math.round(syncState.progress * 100)}%` : ''}</span>
+                )}
+                {syncState?.videoId === activeVideo.id && syncState.error && (
+                  <span className="yt-backing-err">{syncState.error}</span>
+                )}
+                {activeVideo.sync_points?.length > 0 && activeVideo.sync_confidence != null && !syncState && (
+                  <span>zsynchronizowano, pewność {Math.round(activeVideo.sync_confidence * 100)}%</span>
+                )}
+              </div>
+            )}
             <div className="player-youtube-body">
               <div className="player-youtube-mount" ref={ytHostRef}></div>
             </div>
@@ -377,13 +485,16 @@ export default function PlayerPage() {
       )}
 
       <AlphaTabPlayer
-        fileUrl={song.tab_file_url}
+        fileUrl={tabUrl}
         songId={song.id}
+        canEdit={!!isOwner}
+        onTabSaved={(data) => setSong(prev => ({ ...prev, tab_file: data.tab_file, tab_file_url: data.tab_file_url, updated_at: data.updated_at }))}
         songTitle={song.title}
         stats={stats}
         onStatsChange={fetchStats}
         countInApiRef={countInApiRef}
         onCountInChange={setYtCountInOn}
+        backing={backingProp}
       />
 
       <div className="player-fabs">

@@ -12,8 +12,19 @@ class GenreSerializer(serializers.ModelSerializer):
 class SongVideoSerializer(serializers.ModelSerializer):
     class Meta:
         model = SongVideo
-        fields = ('id', 'url', 'title', 'song')
+        fields = ('id', 'url', 'title', 'song', 'is_backing', 'sync_points', 'sync_confidence', 'synced_at',
+                  'backing_audio_url')
+        read_only_fields = ('sync_points', 'sync_confidence', 'synced_at')
         extra_kwargs = {'song': {'write_only': True}}
+
+    backing_audio_url = serializers.SerializerMethodField()
+
+    def get_backing_audio_url(self, obj):
+        # ścieżka same-origin (/media/...) — idzie przez proxy Vite
+        if not obj.is_backing:
+            return None
+        from .backing_sync import play_audio_url
+        return play_audio_url(obj.url)
 
 
 class SongListSerializer(serializers.ModelSerializer):

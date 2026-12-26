@@ -55,6 +55,7 @@ const SHORTCUTS = [
     icon: <IconVideo />,
     items: [
       { keys: ['V'], label: 'Pokaż / ukryj wideo' },
+      { keys: ['Y'], label: 'Backing track z YouTube zamiast syntezatora' },
       { keys: ['K'], label: 'AUTO-REC — nagrywaj take do dziennika przy każdym Play' },
       { keys: ['P'], label: 'Ukryj / pokaż podgląd kamery (nagrywanie działa dalej)' },
       { keys: ['O'], label: 'Schowaj / pokaż okienko AUTO-REC (nagrywanie działa dalej)' },
@@ -83,6 +84,7 @@ const SHORTCUTS = [
     icon: <IconEdit />,
     items: [
       { keys: ['N'], label: 'Notatka do bieżącego taktu' },
+      { keys: ['E'], label: 'Edycja tabu: klik w nutę, 0–9 próg, ←/→ beat, ↑/↓ struna, Del, Ctrl+Z/Y, Ctrl+S' },
       { keys: ['Enter'], label: 'Zapisz (pusta = usuń)' },
       { keys: ['klik'], label: 'Klik w notatkę na tabie — edycja' },
     ],
