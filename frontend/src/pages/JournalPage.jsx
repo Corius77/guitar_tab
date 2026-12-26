@@ -12,6 +12,7 @@ import TakeTabSync from '../components/TakeTabSync'
 import { attemptNumber, fragmentLabel, groupTakes } from '../utils/takeTimeline'
 import { fileLink, takeBaseName } from '../utils/downloadName'
 import { toggleShare, useSharedTakes } from '../hooks/useSharedTakes'
+import DuetExport from '../components/coop/DuetExport'
 import { IconBook, IconChevronLeft, IconFire, IconTrash, IconVideo } from '../components/icons'
 import './JournalPage.css'
 
@@ -342,6 +343,9 @@ function TakeCard({ take: initial, attempt, onDeleted, onDefaultOffset, onUpdate
           <Scale value={take.rating} onChange={v => patch({ rating: v })} symbol="★"
             labels={['słabo', 'tak sobie', 'ok', 'dobrze', 'świetnie']} />
           <ShareButton take={take} />
+          {take.duet_with && take.status === 'ready' && (
+            <DuetExport payload={{ take_id: take.id, with_uid: take.duet_with }} label="Duet z kolegą: MP4" />
+          )}
           {downloads.length > 0 && (
             <span className="jr-take-wavs">
               Pobierz:{' '}

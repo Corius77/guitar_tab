@@ -375,3 +375,11 @@ a.jr-tg-title:hover { color: var(--accent); }
 .jr-take-share button:disabled { opacity: .5; cursor: default; }
 .jr-take-share-on { color: var(--blue); }
 .jr-take-share-err { color: #e3a08c; }
+
+.jr-take-row .coop-duet-export { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.jr-take-row .coop-duet-export .coop-btn {
+  background: var(--surface-3); border: 1px solid var(--border-2); color: var(--text-2);
+  border-radius: 6px; padding: 2px 8px; font-size: 12px; cursor: pointer;
+}
+.jr-take-row .coop-duet-export a { color: var(--text-2); }
+.jr-take-row .coop-error-inline { color: #e3a08c; }

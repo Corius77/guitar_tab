@@ -200,6 +200,8 @@ guitar_tab/
 | `DELETE` | `/api/coop/comments/{uid}/` | Coop: delete my comment |
 | `GET/POST` | `/api/coop/challenges/` | Coop: challenges (fragment + target BPM); POST creates one |
 | `PATCH` | `/api/coop/challenges/{uid}/` | Coop: close/reopen my challenge |
+| `GET` | `/api/coop/songs/{id}/peer-takes/` | Coop: peer's takes on this song with downloaded WAV (duet in the player) |
+| `POST` | `/api/coop/duet/` | Coop: render a duet MP4 (`take_id` or `uid`, plus `with_uid`) — side by side, audio mixed, aligned by tab position |
 | `POST` | `/api/songs/{id}/tab-file/` | Replace the tab file (.gp from the editor; old one moved to `media/songs/backups/`) |
 
 ## Keyboard Shortcuts
@@ -220,6 +222,7 @@ guitar_tab/
 | `[` / `]` | Loop start −1 / +1 |
 | `{` / `}` | Loop end −1 / +1 |
 | `N` | Note for the current bar |
+| `D` | Duet (coop) — pod tabem gra nagranie kolegi z tego utworu, idzie za kursorem |
 | `E` | Edycja tabu — klik w nutę, `0–9` próg (dwie cyfry szybko = 10–30), `←/→` beat, `Ctrl+←/→` takt, `↑/↓` struna, `Del` nuta, `Shift+Del` beat, `I` wstaw pauzę, `−`/`+` wartość, `.` kropka, `R` pauza, `Ctrl+Z/Y` cofnij/ponów, `Ctrl+S` zapisz (.gp, stary plik do `media/songs/backups/`) |
 | `V` | Show / hide YouTube video |
 | `Y` | Backing track z YouTube zamiast syntezatora — audio filmu idzie za tabem (pętle, BPM, metronom działają) |
@@ -247,3 +250,7 @@ Szczegóły: `../guitar_recorder/README.md`.
 ## Coop z kolegą (relay na Raspberry Pi)
 
 Każdy ma swoją instancję apki, a postępy wymieniają się przez mały relay (`relay/`, instrukcja instalacji na Pi w `relay/README.md`). W `backend/.env` ustaw `COOP_RELAY_URL` i `COOP_TOKEN`. Apka synchronizuje się przy starcie i co 5 minut. Strona **Coop** porównuje minuty z ostatnich 14 dni i pokazuje utwory kolegi; jego tab można dodać do swojej biblioteki jednym klikiem. Na tabie przy **ŚLADY** przełącznik „moje / kolega” pokazuje, które takty ćwiczył kolega. Przy take'u w dzienniku jest „Udostępnij koledze”: zakładka **Nagrania** pokazuje udostępnione take'i obu stron z tabem pod wideo i komentarzami (można je przypiąć do miejsca w nagraniu). Zakładka **Wyzwania** to fragment w docelowym BPM; zalicza go sam take z AUTO-REC, który obejmuje fragment w co najmniej tym tempie.
+
+**Duet:** w playerze przycisk **DUET** (`D`) puszcza pod tabem nagranie kolegi z tego utworu, a jego dźwięk idzie za kursorem jak podkład. Take nagrany w tym czasie przez AUTO-REC pamięta, z czym był, i można z niego zrobić MP4 z obydwoma nagraniami obok siebie (na razie przy tym samym BPM).
+
+**Instalacja u kolegi:** `setup.bat` w katalogu głównym (Python, Node i ffmpeg muszą być zainstalowane), potem `start.bat`.

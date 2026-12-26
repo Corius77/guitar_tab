@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { addComment, deleteComment, getCoopFeed } from '../../api/coop'
 import TakeTabSync from '../TakeTabSync'
+import DuetExport from './DuetExport'
 
 const fmtT = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 
@@ -60,7 +61,7 @@ function Comments({ take, video, onChanged }) {
   )
 }
 
-function TakeItem({ take, onChanged, onChallenge }) {
+function TakeItem({ take, partner, onChanged, onChallenge }) {
   const [playing, setPlaying] = useState(false)
   const [video, setVideo] = useState(null)
   const canSync = take.song_file_url && take.tab_timeline?.length && take.media_started_at != null
@@ -78,6 +79,11 @@ function TakeItem({ take, onChanged, onChallenge }) {
         {frag && <span className="coop-take-chip">{frag}</span>}
         {take.bpm && <span className="coop-take-chip">{take.bpm} BPM</span>}
         {take.loop && <span className="coop-take-chip" title="Cały take na pętli">pętla</span>}
+        {take.duet_with && (
+          <span className="coop-take-chip coop-take-chip--duet" title="Nagrane w duecie — pod tabem grało to drugie nagranie">
+            duet{partner ? ` z ${partner.author}` : ''}
+          </span>
+        )}
         <span className="coop-muted coop-take-when">{when(take.recorded_at)}</span>
       </header>
       {take.title && <p className="coop-take-title">{take.title}</p>}
@@ -108,6 +114,9 @@ function TakeItem({ take, onChanged, onChallenge }) {
 
       <div className="coop-take-actions">
         {take.local_song_id && <Link to={`/player/${take.local_song_id}`} className="coop-btn">Otwórz utwór</Link>}
+        {take.duet_with && partner && take.files_state === 'done' && partner.files_state === 'done' && (
+          <DuetExport payload={{ uid: take.uid, with_uid: take.duet_with }} />
+        )}
         {!take.mine && take.local_song_id && take.measure_start != null && take.bpm && (
           <button className="coop-btn" onClick={() => onChallenge(take)}
             title={`Wyzwanie dla obu: ${frag} w ${take.bpm} BPM`}>Wyzwanie: dogoń {take.bpm} BPM</button>
@@ -143,7 +152,10 @@ export default function CoopTakes({ onChallenge, onStatus }) {
   }
   return (
     <div className="coop-takes">
-      {takes.map(t => <TakeItem key={t.uid} take={t} onChanged={load} onChallenge={onChallenge} />)}
+      {takes.map(t => (
+        <TakeItem key={t.uid} take={t} partner={t.duet_with ? takes.find(x => x.uid === t.duet_with) : null}
+          onChanged={load} onChallenge={onChallenge} />
+      ))}
     </div>
   )
 }

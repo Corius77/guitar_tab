@@ -16,3 +16,7 @@ export const deleteComment   = (uid)         => axios.delete(`/coop/comments/${u
 export const getChallenges   = ()            => axios.get('/coop/challenges/')
 export const createChallenge = (data)        => axios.post('/coop/challenges/', data)
 export const setChallengeClosed = (uid, closed) => axios.patch(`/coop/challenges/${uid}/`, { closed })
+
+// Etap 3: duet
+export const getCoopSongPeerTakes = (songId) => axios.get(`/coop/songs/${songId}/peer-takes/`)
+export const renderDuet           = (data)   => axios.post('/coop/duet/', data)

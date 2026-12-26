@@ -114,16 +114,19 @@ export function createBackingAudio() {
         cacheRef = tickCache
         pointsRef = syncPoints
       }
-      wantPlaying = playing
       const seg = tick == null ? null : segAt(tick)
-      if (!playing || !seg || !audio.src) { pause(); return }
-
+      if (!seg) { this.followTarget(null, playing); return }
       const frac = (tick - seg.start) / Math.max(1, seg.end - seg.start)
       const targetS = (seg.ms + frac * (seg.msEnd - seg.ms)) / 1000
       // ms tabu na tym odcinku przy tempie, które naprawdę gra (automatyki + suwak BPM)
       const tabMs = (seg.end - seg.start) / QUARTER * 60000 / Math.max(1, tempo || 120)
-      const base = (seg.msEnd - seg.ms) / Math.max(1, tabMs)
-
+      this.followTarget({ targetS, base: (seg.msEnd - seg.ms) / Math.max(1, tabMs) }, playing)
+    },
+    /** Gonienie dowolnego celu: { targetS (czas w pliku), base (prędkość bez korekty) } albo null = cisza. */
+    followTarget(target, playing) {
+      wantPlaying = playing
+      if (!playing || !target || !audio.src) { pause(); return }
+      const { targetS, base } = target
       const driftMs = (targetS - audio.currentTime) * 1000
       if (!audio.paused) { stats.drifts.push(Math.round(driftMs)); if (stats.drifts.length > 400) stats.drifts.shift() }
       const now = performance.now()

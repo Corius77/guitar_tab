@@ -8,10 +8,11 @@ import { toggleAutoTakePanel, togglePreviewHidden, useAutoTakePanelHidden } from
 import { IconPlay, IconPause, IconStop, IconDrum, IconReset, IconLoop, IconClose, IconBookmark, IconWarning, IconMusicNote, IconEdit, IconTrash, IconEye } from './icons'
 import { paintBarHeat, clearBarHeat, paintLoopRange, paintBarNotes, BAR_NOTE_CLASS } from './barHeatOverlay'
 import { RAMP_GRADIENT_CSS, makeIntensityAt, songProgress, LEARNED_PLAYS } from '../utils/practiceHeat'
-import { getCoopSongHeat } from '../api/coop'
+import { getCoopSongHeat, getCoopSongPeerTakes } from '../api/coop'
 import { useAuth } from '../context/AuthContext'
 import { usePlayer } from '../context/PlayerContext'
 import { createBackingAudio } from '../utils/backingAudio'
+import { makeTakeMapper, takeLabel } from '../utils/duetAudio'
 import { useTabEditor } from '../hooks/useTabEditor'
 import TabEditPanel from './TabEditPanel'
 import { startSession, endSession, getSavedLoops, createSavedLoop, deleteSavedLoop, getBarNotes, saveBarNote } from '../api/practice'
@@ -224,6 +225,7 @@ const MASTER_VOLUME_STORAGE_KEY = 'guitarTab.masterVolume'
 const METRO_VOLUME_STORAGE_KEY = 'guitarTab.metronomeVolume'
 const METRO_ON_STORAGE_KEY = 'guitarTab.metronomeOn'
 const BPM_STORAGE_KEY = 'guitarTab.bpmBySong'
+const DUET_VOLUME_STORAGE_KEY = 'guitarTab.duetVolume'
 
 // Głośność ścieżek do 200%, suwak kwadratowy: dół skali drobniejszy (ciszej
 // da się ustawić precyzyjnie), 100% wypada na ~70% suwaka.
@@ -394,6 +396,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   const applyBpmRef = useRef(null)
   const toggleSoloRef = useRef(null)
   const toggleBackingRef = useRef(null)
+  const toggleDuetRef = useRef(null)
   const toggleCountInRef = useRef(null)
   const getAudioCtxRef = useRef(null)
   const toggleLoopRef = useRef(null)
@@ -530,6 +533,55 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     backingAudioRef.current?.setVolume(masterVolume)
     if (apiRef.current) apiRef.current.masterVolume = backingUrl ? 0 : masterVolume
   }, [masterVolume, backingUrl])
+  // ── Duet z take'iem kolegi (coop, D) ─────────────────────────────────────
+  // Jego WAV gra pod tabem i goni kursor tak jak backing YT (utils/duetAudio.js mapuje
+  // tick → czas w jego nagraniu z jego tab_timeline). Syntezator gra dalej — PODKŁAD
+  // wycisza moją ścieżkę, jeśli chcę słyszeć tylko kolegę + resztę zespołu.
+  const [peerTakes, setPeerTakes] = useState([])
+  const [duetUid, setDuetUid] = useState(null)
+  const [duetVolume, setDuetVolume] = useState(() => loadVolume(DUET_VOLUME_STORAGE_KEY, 2))
+  const duetUidRef = useRef(null)
+  const duetLastRef = useRef(null)
+  const duetAudioRef = useRef(null)
+  const duetMapRef = useRef(null)
+  const duetVolumeRef = useRef(duetVolume)
+  useEffect(() => { duetUidRef.current = duetUid; if (duetUid) duetLastRef.current = duetUid }, [duetUid])
+  useEffect(() => {
+    setPeerTakes([]); setDuetUid(null); duetLastRef.current = null
+    if (!songId || !user) return
+    let alive = true
+    getCoopSongPeerTakes(songId).then(({ data }) => { if (alive) setPeerTakes(data.takes || []) }).catch(() => {})
+    return () => { alive = false }
+  }, [songId, user])
+  const duetTake = duetUid ? peerTakes.find(t => t.uid === duetUid) ?? null : null
+  useEffect(() => {
+    if (!duetTake) return
+    const d = createBackingAudio()
+    d.setSource(duetTake.audio_url)
+    d.setVolume(duetVolumeRef.current)
+    duetAudioRef.current = d
+    duetMapRef.current = makeTakeMapper(duetTake)
+    if (import.meta.env.DEV) window.__guitarDuet = d
+    const at = apiRef.current
+    if (at) followBackingRef.current(at.tickPosition, playingRef.current)
+    return () => {
+      d.destroy()
+      if (duetAudioRef.current === d) { duetAudioRef.current = null; duetMapRef.current = null }
+    }
+  }, [duetTake]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    duetVolumeRef.current = duetVolume
+    duetAudioRef.current?.setVolume(duetVolume)
+    saveVolume(DUET_VOLUME_STORAGE_KEY, duetVolume)
+  }, [duetVolume])
+  const toggleDuet = () => {
+    if (!peerTakes.length) return
+    if (duetUidRef.current) { setDuetUid(null); return }
+    const last = peerTakes.find(t => t.uid === duetLastRef.current)
+    setDuetUid((last ?? peerTakes[0]).uid)
+  }
+  toggleDuetRef.current = toggleDuet
+
   // ── Edycja tabu (E) ────────────────────────────────────────────────────
   // Zmiana modelu = roundtrip GP7 i renderScore; scoreLoaded rozpoznaje to po
   // editReloadRef i nie resetuje pętli, tempa ani wyboru ścieżki.
@@ -554,8 +606,10 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
 
   const followBackingRef = useRef(() => {})
   followBackingRef.current = (tick, isPlaying) => {
-    const b = backingAudioRef.current
     const at = apiRef.current
+    const d = duetAudioRef.current
+    if (d && at) d.followTarget(duetMapRef.current?.(tick, modifiedTempoRef.current) ?? null, isPlaying)
+    const b = backingAudioRef.current
     if (!b || !at) return
     b.follow({
       tickCache: at.tickCache,
@@ -699,6 +753,8 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
       // Co grał tab — domyślny miks przy eksporcie nagrania z dźwiękiem tabu
       tab_mix: selectedTrackIndexRef.current == null ? 'all'
         : soloTrackRef.current ? 'solo' : backingTrackRef.current ? 'backing' : 'all',
+      // Coop: pod take'iem grał take kolegi → eksport duetu wie, z czym zestawić
+      duet_with: duetUidRef.current || '',
     }
   }
 
@@ -1376,6 +1432,10 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
         case 'b':
         case 'B':
           toggleBackingRef.current()
+          break
+        case 'd':
+        case 'D':
+          toggleDuetRef.current?.()
           break
 
         // ── Ślady ćwiczeń na tabulaturze ─────────────────────────────
@@ -2387,6 +2447,30 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
             </div>
           )}
         </div>
+
+        {/* Duet z take'iem kolegi (coop) */}
+        {peerTakes.length > 0 && (
+          <div className="at-duet at-bb-group">
+            <button
+              className={`at-track-solo ${duetUid ? 'at-track-solo--on' : ''}`}
+              onClick={toggleDuet}
+              title={duetUid
+                ? 'Wyłącz duet — nagranie kolegi przestaje grać (D)'
+                : 'Duet — pod tabem gra nagranie kolegi z tego utworu, idzie za kursorem jak podkład; take z AUTO-REC zapamięta, z czym był (D)'}
+            >DUET</button>
+            {duetUid && (
+              <>
+                <select className="at-duet-select" value={duetUid} onChange={e => setDuetUid(e.target.value)}
+                  title="Które nagranie kolegi gra pod tabem">
+                  {peerTakes.map(t => <option key={t.uid} value={t.uid}>{takeLabel(t)}</option>)}
+                </select>
+                <input type="range" className="at-duet-vol" min="0" max="2" step="0.05" value={duetVolume}
+                  onChange={e => setDuetVolume(Number(e.target.value))}
+                  title={`Głośność kolegi ${Math.round(duetVolume * 100)}% (dźwięk tylko w zakresie, który zagrał)`} />
+              </>
+            )}
+          </div>
+        )}
 
         {/* BPM */}
         <div className="at-bpm-panel at-bb-group">

@@ -132,6 +132,7 @@ class PeerTake(models.Model):
     audio_started_at = models.FloatField(null=True, blank=True)   # epoch ms pierwszej próbki WAV
     duration_seconds = models.FloatField(null=True, blank=True)
     note = models.TextField(blank=True)
+    duet_with = models.CharField(max_length=32, blank=True)      # uid take'a, pod który grał (mój albo jego)
     recorded_at = models.DateTimeField(null=True, blank=True)
     video = models.ForeignKey(PeerFile, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     audio = models.ForeignKey(PeerFile, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')

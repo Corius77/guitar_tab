@@ -84,6 +84,7 @@ const SHORTCUTS = [
     icon: <IconEdit />,
     items: [
       { keys: ['N'], label: 'Notatka do bieżącego taktu' },
+      { keys: ['D'], label: 'Duet — pod tabem gra nagranie kolegi (coop)' },
       { keys: ['E'], label: 'Edycja tabu: klik w nutę, 0–9 próg, ←/→ beat, ↑/↓ struna, Del, Ctrl+Z/Y, Ctrl+S' },
       { keys: ['Enter'], label: 'Zapisz (pusta = usuń)' },
       { keys: ['klik'], label: 'Klik w notatkę na tabie — edycja' },

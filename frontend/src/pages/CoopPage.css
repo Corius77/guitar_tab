@@ -96,3 +96,8 @@
 .coop-chal-res { display: flex; align-items: center; gap: 6px; }
 .coop-chal-res--done { color: var(--green); }
 .coop-chal-actions { display: flex; gap: 6px; }
+
+.coop-take-chip--duet { border-color: var(--blue); color: var(--blue); }
+.coop-duet-export { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; }
+.coop-duet-export a { color: var(--text-2); }
+.coop-duet-export a:hover { color: var(--text); }

@@ -185,13 +185,13 @@ def _forget_files(*pfs):
 
 TAKE_FIELDS = ['song_sha', 'song_title', 'song_artist', 'title', 'measure_start', 'measure_end', 'loop', 'bpm',
                'track_index', 'tab_mix', 'tab_timeline', 'media_started_at', 'audio_started_at',
-               'duration_seconds', 'note']
+               'duration_seconds', 'note', 'duet_with']
 
 
 def _apply_take_share(peer, data, files):
     take = PeerTake.objects.filter(uid=data['uid']).first() or PeerTake(uid=data['uid'], peer=peer)
     old = [take.video, take.audio, take.thumb] if take.pk else []
-    text = {'song_sha', 'song_title', 'song_artist', 'title', 'tab_mix', 'note'}
+    text = {'song_sha', 'song_title', 'song_artist', 'title', 'tab_mix', 'note', 'duet_with'}
     for f in TAKE_FIELDS:
         if f in data:
             setattr(take, f, (data[f] or '') if f in text else data[f])

@@ -209,7 +209,7 @@ class CoopFeedView(APIView):
                 'loop': d['loop'], 'track_index': d['track_index'], 'tab_timeline': d['tab_timeline'],
                 'media_started_at': d['media_started_at'], 'duration_seconds': d['duration_seconds'],
                 'video_url': d['video_url'], 'audio_url': d['audio_url'], 'thumbnail_url': d['thumbnail_url'],
-                'song_file_url': d['song_file_url'], 'files_state': 'done',
+                'song_file_url': d['song_file_url'], 'files_state': 'done', 'duet_with': sh.take.duet_with,
             })
         for pt in PeerTake.objects.select_related('video', 'audio', 'thumb'):
             song = local_by_sha.get(pt.song_sha)
@@ -226,7 +226,7 @@ class CoopFeedView(APIView):
                 'video_url': _peer_url(request, pt.video), 'audio_url': _peer_url(request, pt.audio),
                 'thumbnail_url': _peer_url(request, pt.thumb),
                 'song_file_url': request.build_absolute_uri(song.tab_file.url) if song and song.tab_file else None,
-                'files_state': state,
+                'files_state': state, 'duet_with': pt.duet_with,
             })
         far = timezone.now() - timedelta(days=36500)
         items.sort(key=lambda x: x['recorded_at'] or far, reverse=True)
@@ -337,3 +337,46 @@ class CoopChallengeDetailView(APIView):
         actions.publish_challenge(ch)
         sync.start_background()
         return Response({'closed': ch.closed})
+
+
+# ── Etap 3: duet ─────────────────────────────────────────────────────────────
+
+class CoopSongPeerTakesView(APIView):
+    """GET /api/coop/songs/{song_id}/peer-takes/ — take'i kolegi na tym utworze z pobranym WAV (do duetu)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, song_id):
+        song = get_object_or_404(Song, pk=song_id)
+        if not song.tab_sha256:
+            return Response({'takes': []})
+        out = []
+        for pt in PeerTake.objects.select_related('audio').filter(song_sha=song.tab_sha256):
+            url = _peer_url(request, pt.audio)
+            if not url or not pt.tab_timeline or pt.audio_started_at is None:
+                continue
+            out.append({'uid': pt.uid, 'peer': pt.peer, 'title': pt.title, 'measure_start': pt.measure_start,
+                        'measure_end': pt.measure_end, 'bpm': pt.bpm, 'loop': pt.loop,
+                        'recorded_at': pt.recorded_at, 'audio_url': url, 'audio_started_at': pt.audio_started_at,
+                        'tab_timeline': pt.tab_timeline})
+        return Response({'takes': out})
+
+
+class CoopDuetRenderView(APIView):
+    """POST /api/coop/duet/ {take_id | uid, with_uid} — MP4: dwa take'i obok siebie, dźwięki zmiksowane."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from .duet import DuetError, render_duet, side_from_uid, side_from_video_take
+        try:
+            if request.data.get('take_id'):
+                a = side_from_video_take(get_object_or_404(VideoTake, pk=request.data['take_id'], user=request.user))
+            else:
+                a = side_from_uid(str(request.data.get('uid', '')))
+            b = side_from_uid(str(request.data.get('with_uid', '')))
+            out = render_duet(a, b)
+        except DuetError as e:
+            return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        rel = out.relative_to(Path(settings.MEDIA_ROOT)).as_posix()
+        mtime = int(out.stat().st_mtime)
+        return Response({'url': request.build_absolute_uri(f'{settings.MEDIA_URL}{rel}?v={mtime}'),
+                         'name': f'duet {a.label} + {b.label}.mp4'})

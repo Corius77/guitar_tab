@@ -223,6 +223,8 @@ class VideoTake(models.Model):
     tab_mix = models.CharField(max_length=8, blank=True)
     # [[epoch_ms, tick, playing 0/1, speed], ...] — pozycja w tabie w czasie (zegar przeglądarki)
     tab_timeline = models.JSONField(default=list, blank=True)
+    # Coop duet: uid take'a kolegi (PeerTake), który grał pod tabem w trakcie nagrania
+    duet_with = models.CharField(max_length=32, blank=True)
 
     rating = models.PositiveSmallIntegerField(null=True, blank=True)  # 1–5
     note = models.TextField(blank=True)

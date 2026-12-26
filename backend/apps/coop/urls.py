@@ -1,7 +1,7 @@
 from django.urls import path
 
 from .views import (
-    CoopChallengeDetailView, CoopChallengesView, CoopCommentDetailView, CoopCommentsView, CoopFeedView,
+    CoopChallengeDetailView, CoopDuetRenderView, CoopSongPeerTakesView, CoopChallengesView, CoopCommentDetailView, CoopCommentsView, CoopFeedView,
     CoopImportSongView, CoopOverviewView, CoopSharedTakesView, CoopShareTakeView, CoopSongHeatView,
     CoopStatusView, CoopSyncView,
 )
@@ -19,4 +19,6 @@ urlpatterns = [
     path('comments/<str:uid>/', CoopCommentDetailView.as_view(), name='coop-comment'),
     path('challenges/', CoopChallengesView.as_view(), name='coop-challenges'),
     path('challenges/<str:uid>/', CoopChallengeDetailView.as_view(), name='coop-challenge'),
+    path('songs/<int:song_id>/peer-takes/', CoopSongPeerTakesView.as_view(), name='coop-song-peer-takes'),
+    path('duet/', CoopDuetRenderView.as_view(), name='coop-duet'),
 ]

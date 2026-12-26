@@ -1097,3 +1097,11 @@
 @media (max-width: 720px) {
   .at-edit-panel { left: 12px; right: 12px; width: auto; top: 64px; }
 }
+
+/* Duet z take'iem kolegi (coop) */
+.at-duet { display: flex; align-items: center; gap: 6px; }
+.at-duet-select {
+  background: var(--surface-3); border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text-2); font-size: 11px; padding: 2px 4px; max-width: 220px;
+}
+.at-duet-vol { width: 70px; accent-color: var(--blue); }

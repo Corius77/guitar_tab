@@ -25,6 +25,8 @@ def take_payload(take, uid: str) -> dict:
         'tab_timeline': take.tab_timeline or [], 'media_started_at': media_t0_epoch(take),
         'audio_started_at': take.audio_started_at, 'duration_seconds': take.duration_seconds,
         'note': take.note, 'recorded_at': take.created_at.isoformat(),
+        # duet: uid take'a kolegi, pod który grałem — u niego to jego własny take (SharedTake.uid)
+        'duet_with': take.duet_with,
     }
 
 

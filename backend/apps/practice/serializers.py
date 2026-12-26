@@ -117,7 +117,7 @@ class VideoTakeSerializer(serializers.ModelSerializer):
             'video_url', 'audio_url', 'thumbnail_url', 'has_raw_video', 'waiting_for',
             'duration_seconds', 'sample_rate', 'av_offset_ms',
             'measure_start', 'measure_end', 'loop', 'bpm', 'track_index', 'tab_mix', 'tab_timeline', 'render_url',
-            'media_started_at', 'tracks',
+            'media_started_at', 'tracks', 'duet_with',
             'rating', 'note', 'created_at',
         ]
         read_only_fields = [
