@@ -97,3 +97,91 @@ class PeerSongProgress(models.Model):
     class Meta:
         ordering = ['-last_practiced']
         constraints = [models.UniqueConstraint(fields=['peer', 'song_sha'], name='uniq_peer_song')]
+
+
+# ── Etap 2: take'i, komentarze, wyzwania ─────────────────────────────────────
+# Wspólne id (uid, uuid4 hex) nadaje ten, kto obiekt tworzy — tak samo po obu stronach.
+# author/player '' = ja (nazwa z relaya może się pojawić dopiero po pierwszym syncu).
+
+class SharedTake(models.Model):
+    """Mój take udostępniony koledze."""
+    take = models.OneToOneField('practice.VideoTake', on_delete=models.CASCADE, related_name='coop_share')
+    uid = models.CharField(max_length=32, unique=True)
+    shared_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f'take {self.take_id} → {self.uid}'
+
+
+class PeerTake(models.Model):
+    """Take kolegi (kopia lokalna). Pliki ściągane jak taby (PeerFile)."""
+    uid = models.CharField(max_length=32, unique=True)
+    peer = models.CharField(max_length=50)
+    song_sha = models.CharField(max_length=64, blank=True, db_index=True)
+    song_title = models.CharField(max_length=255, blank=True)
+    song_artist = models.CharField(max_length=255, blank=True)
+    title = models.CharField(max_length=120, blank=True)
+    measure_start = models.PositiveIntegerField(null=True, blank=True)
+    measure_end = models.PositiveIntegerField(null=True, blank=True)
+    loop = models.BooleanField(default=False)
+    bpm = models.PositiveIntegerField(null=True, blank=True)
+    track_index = models.SmallIntegerField(null=True, blank=True)
+    tab_mix = models.CharField(max_length=8, blank=True)
+    tab_timeline = models.JSONField(default=list, blank=True)
+    media_started_at = models.FloatField(null=True, blank=True)   # epoch ms dla t=0 MP4
+    audio_started_at = models.FloatField(null=True, blank=True)   # epoch ms pierwszej próbki WAV
+    duration_seconds = models.FloatField(null=True, blank=True)
+    note = models.TextField(blank=True)
+    recorded_at = models.DateTimeField(null=True, blank=True)
+    video = models.ForeignKey(PeerFile, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    audio = models.ForeignKey(PeerFile, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    thumb = models.ForeignKey(PeerFile, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-recorded_at']
+
+    def __str__(self):
+        return f'{self.peer}: {self.song_title} t.{self.measure_start}-{self.measure_end}'
+
+
+class TakeComment(models.Model):
+    uid = models.CharField(max_length=32, unique=True)
+    take_uid = models.CharField(max_length=32, db_index=True)   # SharedTake.uid albo PeerTake.uid
+    author = models.CharField(max_length=50, blank=True)        # '' = ja
+    text = models.TextField()
+    t_seconds = models.FloatField(null=True, blank=True)        # miejsce w wideo
+    created_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ['created_at']
+
+
+class Challenge(models.Model):
+    """Wyzwanie: fragment utworu w docelowym BPM. Zaliczają je oboje (każdy swój wynik)."""
+    uid = models.CharField(max_length=32, unique=True)
+    author = models.CharField(max_length=50, blank=True)        # '' = ja
+    song_sha = models.CharField(max_length=64, db_index=True)
+    song_title = models.CharField(max_length=255, blank=True)
+    song_artist = models.CharField(max_length=255, blank=True)
+    measure_start = models.PositiveIntegerField()
+    measure_end = models.PositiveIntegerField()
+    target_bpm = models.PositiveIntegerField()
+    due = models.DateField(null=True, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    closed = models.BooleanField(default=False)
+    created_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ['closed', '-created_at']
+
+
+class ChallengeResult(models.Model):
+    challenge = models.ForeignKey(Challenge, on_delete=models.CASCADE, related_name='results')
+    player = models.CharField(max_length=50, blank=True)        # '' = ja
+    bpm = models.PositiveIntegerField()
+    take_uid = models.CharField(max_length=32, blank=True)      # gdy take udostępniony
+    done_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['challenge', 'player'], name='uniq_challenge_player')]

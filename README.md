@@ -193,6 +193,13 @@ guitar_tab/
 | `GET` | `/api/coop/overview/` | Coop: my vs peer's minutes (14 days), peer's songs |
 | `GET` | `/api/coop/songs/{id}/heat/` | Coop: peer's bar plays on this song (matched by tab file sha256) |
 | `POST` | `/api/coop/peer-songs/{id}/import/` | Coop: add the peer's tab to my library |
+| `GET` | `/api/coop/shared-takes/` | Coop: which of my takes are shared (`{take_id: uid}`) |
+| `POST/DELETE` | `/api/coop/takes/{id}/share/` | Coop: share a take with the peer (again = resend files) / unshare |
+| `GET` | `/api/coop/feed/` | Coop: my shared takes + peer's takes, with comments |
+| `POST` | `/api/coop/comments/` | Coop: comment on a take (`take_uid`, `text`, optional `t` in seconds) |
+| `DELETE` | `/api/coop/comments/{uid}/` | Coop: delete my comment |
+| `GET/POST` | `/api/coop/challenges/` | Coop: challenges (fragment + target BPM); POST creates one |
+| `PATCH` | `/api/coop/challenges/{uid}/` | Coop: close/reopen my challenge |
 | `POST` | `/api/songs/{id}/tab-file/` | Replace the tab file (.gp from the editor; old one moved to `media/songs/backups/`) |
 
 ## Keyboard Shortcuts
@@ -239,4 +246,4 @@ Szczegóły: `../guitar_recorder/README.md`.
 
 ## Coop z kolegą (relay na Raspberry Pi)
 
-Każdy ma swoją instancję apki, a postępy wymieniają się przez mały relay (`relay/`, instrukcja instalacji na Pi w `relay/README.md`). W `backend/.env` ustaw `COOP_RELAY_URL` i `COOP_TOKEN`. Apka synchronizuje się przy starcie i co 5 minut. Strona **Coop** porównuje minuty z ostatnich 14 dni i pokazuje utwory kolegi; jego tab można dodać do swojej biblioteki jednym klikiem. Na tabie przy **ŚLADY** przełącznik „moje / kolega” pokazuje, które takty ćwiczył kolega.
+Każdy ma swoją instancję apki, a postępy wymieniają się przez mały relay (`relay/`, instrukcja instalacji na Pi w `relay/README.md`). W `backend/.env` ustaw `COOP_RELAY_URL` i `COOP_TOKEN`. Apka synchronizuje się przy starcie i co 5 minut. Strona **Coop** porównuje minuty z ostatnich 14 dni i pokazuje utwory kolegi; jego tab można dodać do swojej biblioteki jednym klikiem. Na tabie przy **ŚLADY** przełącznik „moje / kolega” pokazuje, które takty ćwiczył kolega. Przy take'u w dzienniku jest „Udostępnij koledze”: zakładka **Nagrania** pokazuje udostępnione take'i obu stron z tabem pod wideo i komentarzami (można je przypiąć do miejsca w nagraniu). Zakładka **Wyzwania** to fragment w docelowym BPM; zalicza go sam take z AUTO-REC, który obejmuje fragment w co najmniej tym tempie.

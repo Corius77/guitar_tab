@@ -11,6 +11,7 @@ import TakeExport from '../components/TakeExport'
 import TakeTabSync from '../components/TakeTabSync'
 import { attemptNumber, fragmentLabel, groupTakes } from '../utils/takeTimeline'
 import { fileLink, takeBaseName } from '../utils/downloadName'
+import { toggleShare, useSharedTakes } from '../hooks/useSharedTakes'
 import { IconBook, IconChevronLeft, IconFire, IconTrash, IconVideo } from '../components/icons'
 import './JournalPage.css'
 
@@ -143,6 +144,36 @@ function takeDownloads(take) {
     out.push({ key: 'main', label: 'WAV', title: 'Pobierz dźwięk (WAV)', ...fileLink(take.audio_url, base, '', 'wav') })
   }
   return out
+}
+
+// Coop: udostępnienie take'a koledze (MP4 + WAV + przebieg tabu idą przez relay)
+function ShareButton({ take }) {
+  const { configured, shared } = useSharedTakes()
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  if (!configured || take.status !== 'ready') return null
+  const isShared = !!shared[take.id]
+  const run = async (share) => {
+    setBusy(true); setErr('')
+    try { await toggleShare(take.id, share) } catch (e) { setErr(e.response?.data?.detail || 'Nie udało się') }
+    setBusy(false)
+  }
+  return (
+    <span className="jr-take-share">
+      {isShared ? (
+        <>
+          <span className="jr-take-share-on" title="Kolega dostanie (albo już ma) to nagranie">udostępnione</span>
+          <button onClick={() => run(true)} disabled={busy} title="Wyślij jeszcze raz (np. po zmianie przesunięcia albo gdy wygasło na relayu)">wyślij ponownie</button>
+          <button onClick={() => run(false)} disabled={busy} title="Cofnij — u kolegi nagranie zniknie przy jego najbliższym syncu">cofnij</button>
+        </>
+      ) : (
+        <button onClick={() => run(true)} disabled={busy} title="Wyślij nagranie koledze (coop): wideo, WAV i przebieg tabu — u niego kursor tabu pójdzie za wideo">
+          {busy ? 'Wysyłam…' : 'Udostępnij koledze'}
+        </button>
+      )}
+      {err && <span className="jr-take-share-err">{err}</span>}
+    </span>
+  )
 }
 
 function TakeCard({ take: initial, attempt, onDeleted, onDefaultOffset, onUpdated }) {
@@ -310,6 +341,7 @@ function TakeCard({ take: initial, attempt, onDeleted, onDefaultOffset, onUpdate
         <div className="jr-take-row">
           <Scale value={take.rating} onChange={v => patch({ rating: v })} symbol="★"
             labels={['słabo', 'tak sobie', 'ok', 'dobrze', 'świetnie']} />
+          <ShareButton take={take} />
           {downloads.length > 0 && (
             <span className="jr-take-wavs">
               Pobierz:{' '}

@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date as _date, timedelta
 from pathlib import Path
 
 from django.conf import settings
@@ -11,10 +11,15 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.practice.journal_views import day_rows, local_date
+from apps.practice.models import VideoTake
+from apps.practice.serializers import VideoTakeSerializer
 from apps.songs.models import Song
 
-from . import sync
-from .models import CoopState, OutboxEvent, PeerDaySummary, PeerFile, PeerSongProgress
+from . import actions, sync
+from .challenges import check_challenges
+from .models import (
+    Challenge, CoopState, OutboxEvent, PeerDaySummary, PeerFile, PeerSongProgress, PeerTake, SharedTake, TakeComment,
+)
 
 
 def _status():
@@ -128,3 +133,207 @@ class CoopImportSongView(APIView):
         with open(path, 'rb') as f:
             song.tab_file.save(Path(p.file.name).name, File(f), save=True)
         return Response({'song_id': song.id, 'existing': False}, status=status.HTTP_201_CREATED)
+
+
+# ── Etap 2: take'i, komentarze, wyzwania ─────────────────────────────────────
+
+def _me_name():
+    return CoopState.get().me or 'ja'
+
+
+def _who(name):
+    return name or _me_name()
+
+
+def _peer_url(request, pf):
+    if not pf or pf.status != PeerFile.DONE or not pf.path:
+        return None
+    return request.build_absolute_uri(settings.MEDIA_URL + pf.path)
+
+
+def _comments(take_uids):
+    out = {}
+    for c in TakeComment.objects.filter(take_uid__in=take_uids):
+        out.setdefault(c.take_uid, []).append({
+            'uid': c.uid, 'author': _who(c.author), 'mine': c.author == '', 'text': c.text,
+            't': c.t_seconds, 'created_at': c.created_at})
+    return out
+
+
+class CoopSharedTakesView(APIView):
+    """GET /api/coop/shared-takes/ — {take_id: uid} moich udostępnionych (do przycisków w dzienniku)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response({'configured': sync.configured(),
+                         'shared': {str(t): u for t, u in SharedTake.objects.values_list('take_id', 'uid')}})
+
+
+class CoopShareTakeView(APIView):
+    """POST /api/coop/takes/{id}/share/ — udostępnij (ponownie: wyślij jeszcze raz). DELETE — cofnij."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, take_id):
+        take = get_object_or_404(VideoTake, pk=take_id, user=request.user)
+        try:
+            share = actions.share_take(take)
+        except ValueError as e:
+            return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        sync.start_background()
+        return Response({'uid': share.uid})
+
+    def delete(self, request, take_id):
+        share = get_object_or_404(SharedTake, take_id=take_id, take__user=request.user)
+        actions.unshare_take(share)
+        sync.start_background()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class CoopFeedView(APIView):
+    """GET /api/coop/feed/ — moje udostępnione take'i + take'i kolegi, od najnowszego, z komentarzami."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        local_by_sha = {s.tab_sha256: s for s in Song.objects.exclude(tab_sha256='')}
+        items = []
+        shares = SharedTake.objects.select_related('take', 'take__song').filter(take__user=request.user)
+        for sh in shares:
+            d = VideoTakeSerializer(sh.take, context={'request': request}).data
+            song = sh.take.song
+            items.append({
+                'uid': sh.uid, 'mine': True, 'author': _me_name(), 'take_id': sh.take_id,
+                'title': d.get('title') or '', 'recorded_at': sh.take.created_at,
+                'song_title': song.title if song else '', 'song_artist': song.artist if song else '',
+                'local_song_id': song.id if song else None,
+                'measure_start': d['measure_start'], 'measure_end': d['measure_end'], 'bpm': d['bpm'],
+                'loop': d['loop'], 'track_index': d['track_index'], 'tab_timeline': d['tab_timeline'],
+                'media_started_at': d['media_started_at'], 'duration_seconds': d['duration_seconds'],
+                'video_url': d['video_url'], 'audio_url': d['audio_url'], 'thumbnail_url': d['thumbnail_url'],
+                'song_file_url': d['song_file_url'], 'files_state': 'done',
+            })
+        for pt in PeerTake.objects.select_related('video', 'audio', 'thumb'):
+            song = local_by_sha.get(pt.song_sha)
+            states = [pf.status for pf in (pt.video, pt.audio) if pf]
+            state = ('expired' if PeerFile.EXPIRED in states else
+                     'done' if states and all(s == PeerFile.DONE for s in states) else 'pending')
+            items.append({
+                'uid': pt.uid, 'mine': False, 'author': pt.peer, 'title': pt.title, 'recorded_at': pt.recorded_at,
+                'song_title': pt.song_title, 'song_artist': pt.song_artist, 'song_sha': pt.song_sha,
+                'local_song_id': song.id if song else None,
+                'measure_start': pt.measure_start, 'measure_end': pt.measure_end, 'bpm': pt.bpm, 'loop': pt.loop,
+                'track_index': pt.track_index, 'tab_timeline': pt.tab_timeline,
+                'media_started_at': pt.media_started_at, 'duration_seconds': pt.duration_seconds,
+                'video_url': _peer_url(request, pt.video), 'audio_url': _peer_url(request, pt.audio),
+                'thumbnail_url': _peer_url(request, pt.thumb),
+                'song_file_url': request.build_absolute_uri(song.tab_file.url) if song and song.tab_file else None,
+                'files_state': state,
+            })
+        far = timezone.now() - timedelta(days=36500)
+        items.sort(key=lambda x: x['recorded_at'] or far, reverse=True)
+        comments = _comments([i['uid'] for i in items])
+        for i in items:
+            i['comments'] = comments.get(i['uid'], [])
+        return Response({'takes': items, 'status': _status()})
+
+
+class CoopCommentsView(APIView):
+    """POST /api/coop/comments/ {take_uid, text, t?} — komentarz do take'a (mojego albo kolegi)."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        take_uid = str(request.data.get('take_uid', ''))
+        text = str(request.data.get('text', '')).strip()[:2000]
+        if not text or not (SharedTake.objects.filter(uid=take_uid).exists()
+                            or PeerTake.objects.filter(uid=take_uid).exists()):
+            return Response({'detail': 'Pusty komentarz albo nieznany take.'}, status=status.HTTP_400_BAD_REQUEST)
+        t = request.data.get('t')
+        try:
+            t = round(float(t), 2) if t not in (None, '') else None
+        except (TypeError, ValueError):
+            t = None
+        c = actions.add_comment(take_uid, text, t)
+        sync.start_background()
+        return Response({'uid': c.uid}, status=status.HTTP_201_CREATED)
+
+
+class CoopCommentDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, uid):
+        c = get_object_or_404(TakeComment, uid=uid, author='')
+        actions.delete_comment(c)
+        sync.start_background()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _known_peers() -> set[str]:
+    return (set(PeerSongProgress.objects.values_list('peer', flat=True))
+            | set(PeerDaySummary.objects.values_list('peer', flat=True))
+            | set(PeerTake.objects.values_list('peer', flat=True)))
+
+
+def _challenge_dict(ch, local_by_sha, peers):
+    results = {r.player: r for r in ch.results.all()}
+    song = local_by_sha.get(ch.song_sha)
+    players = [''] + sorted({p for p in results if p} | ({ch.author} if ch.author else set()) | peers)
+    return {
+        'uid': ch.uid, 'mine': ch.author == '', 'author': _who(ch.author),
+        'song_title': ch.song_title, 'song_artist': ch.song_artist, 'local_song_id': song.id if song else None,
+        'measure_start': ch.measure_start, 'measure_end': ch.measure_end, 'target_bpm': ch.target_bpm,
+        'due': ch.due, 'overdue': bool(ch.due and ch.due < local_date(timezone.now()) and not ch.closed),
+        'note': ch.note, 'closed': ch.closed, 'created_at': ch.created_at,
+        'results': [{'player': _who(p), 'mine': p == '', 'done': p in results,
+                     'bpm': results[p].bpm if p in results else None,
+                     'take_uid': results[p].take_uid if p in results else '',
+                     'done_at': results[p].done_at if p in results else None} for p in players],
+    }
+
+
+class CoopChallengesView(APIView):
+    """GET /api/coop/challenges/ — lista (przy okazji sprawdza moje zaliczenia).
+    POST {song_id, measure_start, measure_end, target_bpm, due?, note?} — nowe wyzwanie."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if check_challenges(request.user):
+            sync.start_background()
+        local_by_sha = {s.tab_sha256: s for s in Song.objects.exclude(tab_sha256='')}
+        peers = _known_peers()
+        return Response({'challenges': [_challenge_dict(ch, local_by_sha, peers)
+                                        for ch in Challenge.objects.prefetch_related('results')],
+                         'songs': [{'id': s.id, 'title': s.title, 'artist': s.artist}
+                                   for s in Song.objects.exclude(tab_sha256='').order_by('title')]})
+
+    def post(self, request):
+        d = request.data
+        song = get_object_or_404(Song, pk=d.get('song_id'))
+        try:
+            ms, me_, bpm = int(d['measure_start']), int(d['measure_end']), int(d['target_bpm'])
+            due = _date.fromisoformat(d['due']) if d.get('due') else None
+        except (KeyError, TypeError, ValueError):
+            return Response({'detail': 'Podaj takty, BPM i poprawną datę.'}, status=status.HTTP_400_BAD_REQUEST)
+        if ms < 1 or me_ < ms or not 20 <= bpm <= 400:
+            return Response({'detail': 'Takty od–do (od ≥ 1) i BPM 20–400.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not song.tab_sha256:
+            song.save()
+        ch = Challenge.objects.create(
+            uid=actions.new_uid(), author='', song_sha=song.tab_sha256, song_title=song.title,
+            song_artist=song.artist, measure_start=ms, measure_end=me_, target_bpm=bpm, due=due,
+            note=str(d.get('note', ''))[:300], created_at=timezone.now())
+        actions.publish_challenge(ch)
+        check_challenges(request.user)
+        sync.start_background()
+        return Response({'uid': ch.uid}, status=status.HTTP_201_CREATED)
+
+
+class CoopChallengeDetailView(APIView):
+    """PATCH /api/coop/challenges/{uid}/ {closed} — zamknij/otwórz (tylko moje). DELETE = zamknij."""
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, uid):
+        ch = get_object_or_404(Challenge, uid=uid, author='')
+        ch.closed = bool(request.data.get('closed', True))
+        ch.save(update_fields=['closed'])
+        actions.publish_challenge(ch)
+        sync.start_background()
+        return Response({'closed': ch.closed})

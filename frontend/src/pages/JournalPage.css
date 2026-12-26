@@ -366,3 +366,12 @@ a.jr-tg-title:hover { color: var(--accent); }
 .jr-take-wavs { color: var(--text-muted); font-size: 12px; margin-left: auto; }
 .jr-take-wavs a { color: var(--text-2); }
 .jr-take-wavs a:hover { color: var(--text); }
+.jr-take-share { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.jr-take-share button {
+  background: var(--surface-3); border: 1px solid var(--border-2); color: var(--text-2);
+  border-radius: 6px; padding: 2px 8px; font-size: 12px; cursor: pointer;
+}
+.jr-take-share button:hover:not(:disabled) { color: var(--text); }
+.jr-take-share button:disabled { opacity: .5; cursor: default; }
+.jr-take-share-on { color: var(--blue); }
+.jr-take-share-err { color: #e3a08c; }

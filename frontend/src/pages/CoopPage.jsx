@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { getCoopOverview, importPeerSong, runCoopSync } from '../api/coop'
 import { useLibrary } from '../context/LibraryContext'
+import CoopTakes from '../components/coop/CoopTakes'
+import CoopChallenges from '../components/coop/CoopChallenges'
 import './CoopPage.css'
 
 function ago(iso) {
@@ -83,6 +85,16 @@ export default function CoopPage() {
   const [importing, setImporting] = useState(null)
   const navigate = useNavigate()
   const { prependSong } = useLibrary()
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') || 'progress'
+  const setTab = (t) => setParams(t === 'progress' ? {} : { tab: t }, { replace: true })
+  const [preset, setPreset] = useState(null)
+  const onStatus = useCallback((st) => setData(d => d && { ...d, status: st }), [])
+  const challengeFrom = (take) => {
+    setPreset({ song_id: String(take.local_song_id), measure_start: String(take.measure_start),
+      measure_end: String(take.measure_end ?? take.measure_start), target_bpm: String(take.bpm) })
+    setTab('challenges')
+  }
 
   const load = useCallback(() => {
     getCoopOverview()
@@ -140,11 +152,20 @@ export default function CoopPage() {
       {st.notes?.map(n => <p key={n} className="coop-note">{n}</p>)}
       {error && <p className="coop-error">{error}</p>}
 
-      {st.configured && data.peers.length === 0 && (
+      <nav className="coop-tabs">
+        {[['progress', 'Postępy'], ['takes', 'Nagrania'], ['challenges', 'Wyzwania']].map(([k, label]) => (
+          <button key={k} className={`coop-tab ${tab === k ? 'coop-tab--on' : ''}`} onClick={() => setTab(k)}>{label}</button>
+        ))}
+      </nav>
+
+      {tab === 'takes' && <CoopTakes onChallenge={challengeFrom} onStatus={onStatus} />}
+      {tab === 'challenges' && <CoopChallenges preset={preset} />}
+
+      {tab === 'progress' && st.configured && data.peers.length === 0 && (
         <p className="coop-empty">Od kolegi jeszcze nic nie przyszło. Jego apka wyśle postępy przy swoim pierwszym syncu.</p>
       )}
 
-      {data.peers.map(peer => {
+      {tab === 'progress' && data.peers.map(peer => {
         const me = data.me
         const today = data.days.length - 1
         return (

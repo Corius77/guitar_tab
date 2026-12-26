@@ -1,6 +1,10 @@
 from django.urls import path
 
-from .views import CoopImportSongView, CoopOverviewView, CoopSongHeatView, CoopStatusView, CoopSyncView
+from .views import (
+    CoopChallengeDetailView, CoopChallengesView, CoopCommentDetailView, CoopCommentsView, CoopFeedView,
+    CoopImportSongView, CoopOverviewView, CoopSharedTakesView, CoopShareTakeView, CoopSongHeatView,
+    CoopStatusView, CoopSyncView,
+)
 
 urlpatterns = [
     path('status/', CoopStatusView.as_view(), name='coop-status'),
@@ -8,4 +12,11 @@ urlpatterns = [
     path('overview/', CoopOverviewView.as_view(), name='coop-overview'),
     path('songs/<int:song_id>/heat/', CoopSongHeatView.as_view(), name='coop-song-heat'),
     path('peer-songs/<int:pk>/import/', CoopImportSongView.as_view(), name='coop-import-song'),
+    path('shared-takes/', CoopSharedTakesView.as_view(), name='coop-shared-takes'),
+    path('takes/<int:take_id>/share/', CoopShareTakeView.as_view(), name='coop-share-take'),
+    path('feed/', CoopFeedView.as_view(), name='coop-feed'),
+    path('comments/', CoopCommentsView.as_view(), name='coop-comments'),
+    path('comments/<str:uid>/', CoopCommentDetailView.as_view(), name='coop-comment'),
+    path('challenges/', CoopChallengesView.as_view(), name='coop-challenges'),
+    path('challenges/<str:uid>/', CoopChallengeDetailView.as_view(), name='coop-challenge'),
 ]

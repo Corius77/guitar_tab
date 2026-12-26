@@ -11,12 +11,15 @@ import uuid as uuidlib
 from pathlib import Path
 
 from django.conf import settings
-from django.db import close_old_connections, transaction
+from django.db import close_old_connections
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from . import snapshots
-from .models import CoopState, OutboxEvent, PeerDaySummary, PeerFile, PeerSongProgress, PushedSnapshot
+from .models import (
+    Challenge, ChallengeResult, CoopState, OutboxEvent, PeerDaySummary, PeerFile, PeerSongProgress, PeerTake,
+    PushedSnapshot, TakeComment,
+)
 from .transport import RelayClient, RelayError, RelayGone, sha256_file
 
 PROTOCOL = 1               # wersja formatu zdarzeń (inna u kolegi → komunikat „zaktualizuj apkę”)
@@ -56,20 +59,22 @@ def _digest(obj) -> str:
 
 def enqueue(type_: str, data: dict, files: list[dict] | None = None, key: str | None = None) -> OutboxEvent | None:
     """Dokłada zdarzenie. Z `key`: tylko gdy treść różni się od ostatnio wysłanej pod tym kluczem."""
-    with transaction.atomic():
-        if key:
-            d = _digest({'t': type_, 'd': data})
-            snap = PushedSnapshot.objects.filter(key=key).first()
-            if snap and snap.digest == d:
-                return None
-            PushedSnapshot.objects.update_or_create(key=key, defaults={'digest': d})
-        return OutboxEvent.objects.create(type=type_, data=data, files=files or [])
+    # Bez transaction.atomic: SQLite + sync w wątku obok requestów — transakcja „czytaj, potem pisz”
+    # kończy się od razu „database is locked”, a pojedyncze zapisy czekają (busy_timeout, apps.py).
+    if key:
+        d = _digest({'t': type_, 'd': data})
+        snap = PushedSnapshot.objects.filter(key=key).first()
+        if snap and snap.digest == d:
+            return None
+        PushedSnapshot.objects.update_or_create(key=key, defaults={'digest': d})
+    return OutboxEvent.objects.create(type=type_, data=data, files=files or [])
 
 
-def file_entry(path, name: str | None = None) -> dict:
+def file_entry(path, name: str | None = None, role: str = '') -> dict:
+    """Rozmiar i sha256 liczone dopiero przy wysyłce — take może się jeszcze przesklejać."""
     p = Path(path)
-    return {'uuid': uuidlib.uuid4().hex, 'path': str(p), 'name': name or p.name,
-            'size': p.stat().st_size, 'sha256': sha256_file(p)}
+    return {'uuid': uuidlib.uuid4().hex, 'path': str(p), 'name': name or p.name, 'role': role,
+            'size': None, 'sha256': None}
 
 
 def enqueue_snapshots():
@@ -99,11 +104,16 @@ def push_outbox(c: RelayClient) -> int:
     for ev in OutboxEvent.objects.filter(status=OutboxEvent.PENDING).order_by('id'):
         try:
             for f in ev.files:
-                if not Path(f['path']).is_file():
-                    raise RelayError(f'brak pliku {f["path"]}')
+                p = Path(f['path'])
+                if not p.is_file():
+                    raise RelayError(f'brak pliku {f["path"]}', 400)   # nie ma co ponawiać
+                if f.get('sha256') is None:
+                    f['size'], f['sha256'] = p.stat().st_size, sha256_file(p)
+                    ev.save(update_fields=['files'])
                 c.upload(f['uuid'], f['path'], f['size'], f['sha256'])
             body = {'v': PROTOCOL, 'type': ev.type, 'data': ev.data, 'ts': time.time(),
-                    'files': [{k: f[k] for k in ('uuid', 'name', 'size', 'sha256')} for f in ev.files]}
+                    'files': [{k: f.get(k, '') for k in ('uuid', 'name', 'size', 'sha256', 'role')}
+                              for f in ev.files]}
             ev.relay_seq = c.push_event(body)
             ev.status = OutboxEvent.SENT
             ev.sent_at = timezone.now()
@@ -130,7 +140,7 @@ def _peer_files(peer: str, body: dict) -> dict[str, PeerFile]:
         pf, _ = PeerFile.objects.get_or_create(uuid=f['uuid'], defaults={
             'peer': peer, 'name': f.get('name') or f['uuid'], 'size': f.get('size') or 0,
             'sha256': f.get('sha256') or ''})
-        out[f['uuid']] = pf
+        out[f.get('role') or f['uuid']] = pf
     return out
 
 
@@ -159,10 +169,86 @@ def _apply_song_file(peer, data, files):
         obj.save(update_fields=['file', 'updated_at'])
 
 
+def _dt(v):
+    return parse_datetime(v) if v else None
+
+
+def _forget_files(*pfs):
+    """Kasuje pliki kolegi z dysku (take cofnięty albo zastąpiony nowszą wersją)."""
+    for pf in pfs:
+        if not pf:
+            continue
+        if pf.path:
+            (Path(settings.MEDIA_ROOT) / pf.path).unlink(missing_ok=True)
+        pf.delete()
+
+
+TAKE_FIELDS = ['song_sha', 'song_title', 'song_artist', 'title', 'measure_start', 'measure_end', 'loop', 'bpm',
+               'track_index', 'tab_mix', 'tab_timeline', 'media_started_at', 'audio_started_at',
+               'duration_seconds', 'note']
+
+
+def _apply_take_share(peer, data, files):
+    take = PeerTake.objects.filter(uid=data['uid']).first() or PeerTake(uid=data['uid'], peer=peer)
+    old = [take.video, take.audio, take.thumb] if take.pk else []
+    text = {'song_sha', 'song_title', 'song_artist', 'title', 'tab_mix', 'note'}
+    for f in TAKE_FIELDS:
+        if f in data:
+            setattr(take, f, (data[f] or '') if f in text else data[f])
+    take.tab_timeline = take.tab_timeline or []
+    take.recorded_at = _dt(data.get('recorded_at'))
+    take.video, take.audio, take.thumb = files.get('video'), files.get('audio'), files.get('thumb')
+    take.save()
+    _forget_files(*[pf for pf in old if pf and pf not in (take.video, take.audio, take.thumb)])
+
+
+def _apply_take_unshare(peer, data, files):
+    take = PeerTake.objects.filter(uid=data.get('uid'), peer=peer).first()
+    if take:
+        _forget_files(take.video, take.audio, take.thumb)
+        take.delete()
+
+
+def _apply_comment(peer, data, files):
+    TakeComment.objects.update_or_create(uid=data['uid'], defaults={
+        'take_uid': data['take_uid'], 'author': peer, 'text': data.get('text', '')[:2000],
+        't_seconds': data.get('t'), 'created_at': _dt(data.get('created_at')) or timezone.now()})
+
+
+def _apply_comment_delete(peer, data, files):
+    TakeComment.objects.filter(uid=data.get('uid'), author=peer).delete()
+
+
+def _apply_challenge(peer, data, files):
+    obj = Challenge.objects.filter(uid=data['uid']).first()
+    if obj and obj.author != peer:
+        return   # cudze wyzwanie może zmieniać tylko autor
+    Challenge.objects.update_or_create(uid=data['uid'], defaults={
+        'author': peer, 'song_sha': data['song_sha'], 'song_title': data.get('song_title', ''),
+        'song_artist': data.get('song_artist', ''), 'measure_start': data['measure_start'],
+        'measure_end': data['measure_end'], 'target_bpm': data['target_bpm'],
+        'due': data.get('due') or None, 'note': data.get('note', '')[:300], 'closed': bool(data.get('closed')),
+        'created_at': _dt(data.get('created_at')) or timezone.now()})
+
+
+def _apply_challenge_result(peer, data, files):
+    ch = Challenge.objects.filter(uid=data.get('challenge_uid')).first()
+    if not ch:
+        return
+    ChallengeResult.objects.update_or_create(challenge=ch, player=peer, defaults={
+        'bpm': data['bpm'], 'take_uid': data.get('take_uid', ''), 'done_at': _dt(data.get('done_at')) or timezone.now()})
+
+
 HANDLERS = {
     'day_summary': _apply_day_summary,
     'song_progress': _apply_song_progress,
     'song_file': _apply_song_file,
+    'take_share': _apply_take_share,
+    'take_unshare': _apply_take_unshare,
+    'comment': _apply_comment,
+    'comment_delete': _apply_comment_delete,
+    'challenge': _apply_challenge,
+    'challenge_result': _apply_challenge_result,
 }
 
 
@@ -180,9 +266,8 @@ def pull_events(c: RelayClient, state: CoopState) -> int:
                 if note not in _notes:
                     _notes.append(note)
             handler = HANDLERS.get(body.get('type'))
-            if handler:
-                with transaction.atomic():
-                    handler(peer, body.get('data') or {}, _peer_files(peer, body))
+            if handler:   # handlery są idempotentne (upsert po uid) — powtórka po błędzie nie szkodzi
+                handler(peer, body.get('data') or {}, _peer_files(peer, body))
                 applied += 1
             state.cursor = e['seq']
             state.save(update_fields=['cursor'])
@@ -229,6 +314,8 @@ def run_sync() -> dict:
         _notes.clear()
         state.last_sync_at = timezone.now()
         enqueue_snapshots()
+        from .challenges import check_challenges
+        check_challenges()
         c = client()
         me = c.me()
         state.me = me.get('name', '')
