@@ -188,6 +188,12 @@ guitar_tab/
 | `GET` | `/api/practice/songs/{id}/bar-notes/` | Bar notes for a song |
 | `PUT` | `/api/practice/songs/{id}/bar-notes/{bar}/` | Save a bar note (empty text deletes it) |
 | `DELETE` | `/api/practice/songs/{id}/bar-notes/{bar}/` | Delete a bar note |
+| `GET` | `/api/coop/status/` | Coop: relay configured?, last sync, queue |
+| `POST` | `/api/coop/sync/` | Coop: start a background sync with the relay |
+| `GET` | `/api/coop/overview/` | Coop: my vs peer's minutes (14 days), peer's songs |
+| `GET` | `/api/coop/songs/{id}/heat/` | Coop: peer's bar plays on this song (matched by tab file sha256) |
+| `POST` | `/api/coop/peer-songs/{id}/import/` | Coop: add the peer's tab to my library |
+| `POST` | `/api/songs/{id}/tab-file/` | Replace the tab file (.gp from the editor; old one moved to `media/songs/backups/`) |
 
 ## Keyboard Shortcuts
 
@@ -207,7 +213,9 @@ guitar_tab/
 | `[` / `]` | Loop start −1 / +1 |
 | `{` / `}` | Loop end −1 / +1 |
 | `N` | Note for the current bar |
+| `E` | Edycja tabu — klik w nutę, `0–9` próg (dwie cyfry szybko = 10–30), `←/→` beat, `Ctrl+←/→` takt, `↑/↓` struna, `Del` nuta, `Shift+Del` beat, `I` wstaw pauzę, `−`/`+` wartość, `.` kropka, `R` pauza, `Ctrl+Z/Y` cofnij/ponów, `Ctrl+S` zapisz (.gp, stary plik do `media/songs/backups/`) |
 | `V` | Show / hide YouTube video |
+| `Y` | Backing track z YouTube zamiast syntezatora — audio filmu idzie za tabem (pętle, BPM, metronom działają) |
 | `K` | AUTO-REC — record a video take to the journal on every Play |
 | `P` | Hide / show the camera preview (recording keeps going) — also on `/journal` |
 | `O` | Hide / show the floating AUTO-REC panel (recording keeps going; REC button blinks while a take records) |
@@ -228,3 +236,7 @@ PLUGIN_TOKEN=<losowy ciąg>        # ten sam wpisujesz w ustawieniach wtyczki
 **AUTO-REC na tabie** (przycisk REC w pasku playera, klawisz `K`): każde Play nagrywa osobny take z utworem i nagranym fragmentem (takty, pętla, tempo, przebieg pozycji w tabie). W `/journal` nagrania są pogrupowane utwór → fragment → podejścia. Pod wideo widać nagrany fragment tabu z kursorem, który idzie za nagraniem. Opcjonalnie syntezator gra tab pod nagraniem.
 
 Szczegóły: `../guitar_recorder/README.md`.
+
+## Coop z kolegą (relay na Raspberry Pi)
+
+Każdy ma swoją instancję apki, a postępy wymieniają się przez mały relay (`relay/`, instrukcja instalacji na Pi w `relay/README.md`). W `backend/.env` ustaw `COOP_RELAY_URL` i `COOP_TOKEN`. Apka synchronizuje się przy starcie i co 5 minut. Strona **Coop** porównuje minuty z ostatnich 14 dni i pokazuje utwory kolegi; jego tab można dodać do swojej biblioteki jednym klikiem. Na tabie przy **ŚLADY** przełącznik „moje / kolega” pokazuje, które takty ćwiczył kolega.

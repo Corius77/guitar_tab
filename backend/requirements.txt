@@ -6,3 +6,6 @@ django-filter==24.2
 Pillow>=11.0
 python-decouple==3.8
 numpy>=2.0
+yt-dlp>=2024.0
+librosa>=0.10
+requests>=2.31

@@ -1,0 +1,14 @@
+[Unit]
+Description=guitar-tab relay (coop)
+After=network-online.target local-fs.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/guitar-relay
+ExecStart=/home/pi/guitar-relay/venv/bin/uvicorn app:app --host 127.0.0.1 --port 8765 --workers 1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

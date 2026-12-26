@@ -1,0 +1,99 @@
+"""Coop: wymiana z kolegą przez relay (relay/app.py na Raspberry Pi).
+
+Każda instancja apki wrzuca swoje zdarzenia do relaya (OutboxEvent = lokalna kolejka,
+działa też bez sieci) i ściąga zdarzenia kolegi (kursor w CoopState). To, co przyszło od
+kolegi, trzymamy osobno (Peer*), żeby nie mieszało się z moimi statystykami.
+"""
+from django.db import models
+
+
+class CoopState(models.Model):
+    """Jeden wiersz (pk=1): kursor relaya i ostatni stan synchronizacji."""
+    cursor = models.BigIntegerField(default=0)          # ostatni pobrany seq z relaya
+    me = models.CharField(max_length=50, blank=True)    # moja nazwa wg relaya (z tokenu)
+    last_sync_at = models.DateTimeField(null=True, blank=True)
+    last_ok_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.TextField(blank=True)
+    relay_used = models.BigIntegerField(null=True, blank=True)
+    relay_max = models.BigIntegerField(null=True, blank=True)
+
+    @classmethod
+    def get(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+
+class OutboxEvent(models.Model):
+    PENDING, SENT, FAILED = 'pending', 'sent', 'failed'
+    type = models.CharField(max_length=40)
+    data = models.JSONField(default=dict)
+    # [{uuid, path (absolutna), name, size, sha256}] — wysyłane przed zdarzeniem
+    files = models.JSONField(default=list, blank=True)
+    status = models.CharField(max_length=10, default=PENDING, db_index=True)
+    attempts = models.PositiveIntegerField(default=0)
+    last_error = models.TextField(blank=True)
+    relay_seq = models.BigIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['id']
+
+    def __str__(self):
+        return f'{self.type} #{self.pk} ({self.status})'
+
+
+class PushedSnapshot(models.Model):
+    """Co już wysłaliśmy (klucz → skrót treści) — zdarzenie idzie tylko, gdy coś się zmieniło."""
+    key = models.CharField(max_length=200, unique=True)
+    digest = models.CharField(max_length=64)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class PeerFile(models.Model):
+    """Plik od kolegi (tab, później nagrania): ściągany z relaya, potem potwierdzany (ack)."""
+    PENDING, DONE, EXPIRED, FAILED = 'pending', 'done', 'expired', 'failed'
+    uuid = models.CharField(max_length=32, unique=True)
+    peer = models.CharField(max_length=50)
+    name = models.CharField(max_length=255)
+    size = models.BigIntegerField(default=0)
+    sha256 = models.CharField(max_length=64, blank=True)
+    path = models.CharField(max_length=500, blank=True)  # względem MEDIA_ROOT
+    status = models.CharField(max_length=10, default=PENDING, db_index=True)
+    error = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.peer}: {self.name} ({self.status})'
+
+
+class PeerDaySummary(models.Model):
+    peer = models.CharField(max_length=50)
+    date = models.DateField()
+    minutes = models.PositiveIntegerField(default=0)
+    sessions = models.PositiveIntegerField(default=0)
+    takes = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-date']
+        constraints = [models.UniqueConstraint(fields=['peer', 'date'], name='uniq_peer_day')]
+
+
+class PeerSongProgress(models.Model):
+    """Postęp kolegi na utworze — utwór poznajemy po sha256 pliku tabu (Song.tab_sha256)."""
+    peer = models.CharField(max_length=50)
+    song_sha = models.CharField(max_length=64, db_index=True)
+    title = models.CharField(max_length=255, blank=True)
+    artist = models.CharField(max_length=255, blank=True)
+    total_bars = models.PositiveIntegerField(null=True, blank=True)
+    bar_plays = models.JSONField(default=dict)        # {"takt": ile razy grany}
+    total_seconds = models.PositiveIntegerField(default=0)
+    sessions = models.PositiveIntegerField(default=0)
+    best_bpm_percent = models.FloatField(null=True, blank=True)
+    last_practiced = models.DateTimeField(null=True, blank=True)
+    file = models.ForeignKey(PeerFile, null=True, blank=True, on_delete=models.SET_NULL)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-last_practiced']
+        constraints = [models.UniqueConstraint(fields=['peer', 'song_sha'], name='uniq_peer_song')]

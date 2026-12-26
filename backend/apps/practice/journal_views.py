@@ -544,6 +544,47 @@ def _day_minutes(entry, items_minutes, session_seconds, take_seconds) -> int:
     return max(items_minutes, round((session_seconds + take_seconds) / 60))
 
 
+def day_rows(user, d_from: date, d_to: date) -> list[dict]:
+    """Podsumowanie dni (od najnowszego): wpis, take'i, sesje z tabów, minuty. Używa też coop."""
+    start, _ = day_bounds(d_from)
+    _, end = day_bounds(d_to)
+    days: dict[date, dict] = {}
+
+    def day(d):
+        return days.setdefault(d, {
+            'date': d.isoformat(), 'title': '', 'mood': None, 'tags': '',
+            'items': 0, 'items_minutes': 0, 'takes': 0, 'take_seconds': 0.0,
+            'sessions': 0, 'session_seconds': 0, 'has_notes': False, '_entry': None,
+        })
+
+    entries = JournalEntry.objects.filter(user=user, date__gte=d_from, date__lte=d_to).prefetch_related('items')
+    for e in entries:
+        row = day(e.date)
+        row.update(title=e.title, mood=e.mood, tags=e.tags, has_notes=bool(e.notes.strip()), _entry=e)
+        row['items'] = len(e.items.all())
+        row['items_minutes'] = sum(i.minutes or 0 for i in e.items.all())
+
+    for t in VideoTake.objects.filter(user=user, created_at__gte=start, created_at__lt=end):
+        row = day(local_date(t.created_at))
+        row['takes'] += 1
+        row['take_seconds'] += t.duration_seconds or 0
+
+    for s in PracticeSession.objects.filter(user=user, started_at__gte=start, started_at__lt=end,
+                                            ended_at__isnull=False):
+        row = day(local_date(s.started_at))
+        row['sessions'] += 1
+        row['session_seconds'] += s.duration_seconds or 0
+
+    out = []
+    for d in sorted(days, reverse=True):
+        row = days[d]
+        entry = row.pop('_entry')
+        row['minutes'] = _day_minutes(entry, row['items_minutes'], row['session_seconds'], row['take_seconds'])
+        if row['items'] or row['takes'] or row['sessions'] or row['has_notes'] or row['title'] or row['minutes']:
+            out.append(row)
+    return out
+
+
 class JournalListView(APIView):
     """GET /api/practice/journal/?from=YYYY-MM-DD&to=YYYY-MM-DD — podsumowanie dni.
 
@@ -555,44 +596,7 @@ class JournalListView(APIView):
         today = local_date(timezone.now())
         d_to = parse_day(request.query_params.get('to')) or today
         d_from = parse_day(request.query_params.get('from')) or (d_to - timedelta(days=89))
-        start, _ = day_bounds(d_from)
-        _, end = day_bounds(d_to)
-        user = request.user
-
-        days: dict[date, dict] = {}
-
-        def day(d):
-            return days.setdefault(d, {
-                'date': d.isoformat(), 'title': '', 'mood': None, 'tags': '',
-                'items': 0, 'items_minutes': 0, 'takes': 0, 'take_seconds': 0.0,
-                'sessions': 0, 'session_seconds': 0, 'has_notes': False, '_entry': None,
-            })
-
-        entries = JournalEntry.objects.filter(user=user, date__gte=d_from, date__lte=d_to).prefetch_related('items')
-        for e in entries:
-            row = day(e.date)
-            row.update(title=e.title, mood=e.mood, tags=e.tags, has_notes=bool(e.notes.strip()), _entry=e)
-            row['items'] = len(e.items.all())
-            row['items_minutes'] = sum(i.minutes or 0 for i in e.items.all())
-
-        for t in VideoTake.objects.filter(user=user, created_at__gte=start, created_at__lt=end):
-            row = day(local_date(t.created_at))
-            row['takes'] += 1
-            row['take_seconds'] += t.duration_seconds or 0
-
-        for s in PracticeSession.objects.filter(user=user, started_at__gte=start, started_at__lt=end,
-                                                ended_at__isnull=False):
-            row = day(local_date(s.started_at))
-            row['sessions'] += 1
-            row['session_seconds'] += s.duration_seconds or 0
-
-        out = []
-        for d in sorted(days, reverse=True):
-            row = days[d]
-            entry = row.pop('_entry')
-            row['minutes'] = _day_minutes(entry, row['items_minutes'], row['session_seconds'], row['take_seconds'])
-            if row['items'] or row['takes'] or row['sessions'] or row['has_notes'] or row['title'] or row['minutes']:
-                out.append(row)
+        out = day_rows(request.user, d_from, d_to)
 
         # Seria: kolejne dni wstecz od dziś (albo od wczoraj, jeśli dziś jeszcze nic)
         active = {parse_day(r['date']) for r in out}

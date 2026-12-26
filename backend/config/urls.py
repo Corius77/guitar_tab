@@ -8,4 +8,5 @@ urlpatterns = [
     path('api/auth/', include('apps.accounts.urls')),
     path('api/', include('apps.songs.urls')),
     path('api/practice/', include('apps.practice.urls')),
+    path('api/coop/', include('apps.coop.urls')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

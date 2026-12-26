@@ -1,0 +1,42 @@
+.coop-page { max-width: 860px; margin: 0 auto; padding: 32px 20px 80px; }
+.coop-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
+.coop-header h1 { font-family: var(--font-serif); font-weight: 500; font-size: 30px; margin: 0 0 4px; }
+.coop-sub { color: var(--text-2); font-size: 13px; margin: 0; }
+.coop-sub code { background: var(--surface-3); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+.coop-page h2 { font-size: 14px; font-weight: 600; color: var(--text-2); margin: 28px 0 10px; text-transform: uppercase; letter-spacing: .06em; }
+
+.coop-btn {
+  background: var(--surface-3); border: 1px solid var(--border-2); color: var(--text);
+  border-radius: var(--radius); padding: 6px 12px; font-size: 13px; cursor: pointer; text-decoration: none; white-space: nowrap;
+}
+.coop-btn:hover:not(:disabled) { background: var(--surface-hover); }
+.coop-btn:disabled { opacity: .55; cursor: default; }
+.coop-btn--accent { background: var(--accent-dim); border-color: var(--accent); }
+
+.coop-error, .coop-note { border-radius: var(--radius); padding: 8px 12px; font-size: 13px; margin: 0 0 12px; }
+.coop-error { background: #a0412d22; border: 1px solid #a0412d66; color: #e3a08c; }
+.coop-note { background: var(--surface-2); border: 1px solid var(--border-2); color: var(--text-2); }
+.coop-empty, .coop-muted { color: var(--text-muted); font-size: 13px; }
+
+.coop-peer { margin-top: 8px; }
+.coop-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.coop-tile { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.coop-tile-label { color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.coop-tile-row { font-size: 13px; color: var(--text-2); display: flex; align-items: center; gap: 6px; }
+.coop-tile-row b { color: var(--text); font-weight: 600; margin-left: auto; font-variant-numeric: tabular-nums; }
+.coop-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.coop-dot--me, .coop-bar--me { background: var(--accent); }
+.coop-dot--peer, .coop-bar--peer { background: var(--blue); }
+
+.coop-chart { display: flex; gap: 4px; height: 120px; margin-top: 14px; padding: 10px 12px 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.coop-chart-day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.coop-chart-bars { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
+.coop-bar { width: 40%; max-width: 12px; border-radius: 2px 2px 0 0; min-height: 0; }
+.coop-chart-label { font-size: 10px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+.coop-songs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.coop-song { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
+.coop-song-main { display: flex; flex-direction: column; min-width: 0; }
+.coop-song-title { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.coop-song-artist { font-size: 12px; color: var(--text-2); }
+.coop-song-stats { display: flex; gap: 12px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }

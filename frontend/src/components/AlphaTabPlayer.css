@@ -481,6 +481,26 @@
   gap: 8px;
 }
 
+.at-heat-source {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.at-heat-source-btn {
+  background: var(--surface-3);
+  border: none;
+  color: var(--text-muted);
+  font-size: 10px;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+
+.at-heat-source-btn + .at-heat-source-btn { border-left: 1px solid var(--border); }
+.at-heat-source-btn:hover { color: var(--text); }
+.at-heat-source-btn--on { background: var(--accent-dim); color: var(--text); }
+
 .at-heat-toggle {
   background: var(--surface-3);
   border: 1px solid var(--border);
@@ -1025,3 +1045,55 @@
 @keyframes at-autotake-blink { 50% { opacity: 0.2; } }
 .at-autotake-group { display: inline-flex; gap: 4px; }
 .at-autotake-show { display: inline-flex; align-items: center; }
+
+/* ── Edycja tabu ─────────────────────────────────────────────────────────── */
+.at-edit-cursor { position: absolute; pointer-events: none; z-index: 3; }
+.at-edit-cursor-beat {
+  position: absolute;
+  background: rgba(108, 160, 255, 0.14);
+  border-left: 1px solid rgba(108, 160, 255, 0.55);
+  border-right: 1px solid rgba(108, 160, 255, 0.55);
+}
+.at-edit-cursor-note {
+  position: absolute;
+  border: 2px solid #3d7bff;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px rgba(61, 123, 255, 0.2);
+}
+.at-edit-panel {
+  position: fixed;
+  top: 76px;
+  right: 24px;
+  z-index: 900;
+  width: 430px;
+  background: #120f0a;
+  border: 1px solid #3e3124;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.65), 0 0 0 1px #ffffff08;
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  color: #e8dcc8;
+}
+.at-edit-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.at-edit-title { font-weight: 600; white-space: nowrap; }
+.at-edit-info { flex: 1; color: #b8a888; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.at-edit-close { background: none; border: none; color: #b8a888; cursor: pointer; padding: 2px; display: flex; }
+.at-edit-close:hover { color: #fff; }
+.at-edit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 6px; }
+.at-edit-sep { width: 8px; }
+.at-edit-btn {
+  background: #1e1912; border: 1px solid #3e3124; color: #e8dcc8;
+  border-radius: 6px; padding: 3px 8px; font: inherit; cursor: pointer;
+}
+.at-edit-btn:hover:not(:disabled) { border-color: #6b5538; background: #2a2219; }
+.at-edit-btn:disabled { opacity: 0.4; cursor: default; }
+.at-edit-btn--danger:hover:not(:disabled) { border-color: #b86a3e; color: #f0a070; }
+.at-edit-btn--save { margin-left: auto; background: #c8743a; border-color: #c8743a; color: #fff; font-weight: 600; }
+.at-edit-btn--save:hover:not(:disabled) { background: #d8844a; border-color: #d8844a; }
+.at-edit-warn { margin: 4px 0; padding: 6px 8px; border-radius: 6px; background: #3a2a12; color: #f0c070; }
+.at-edit-msg { margin: 4px 0; color: #9fd08f; }
+.at-edit-msg--err { color: #ff8f7a; }
+.at-edit-help { color: #7d6f58; font-size: 0.75rem; margin-top: 4px; }
+@media (max-width: 720px) {
+  .at-edit-panel { left: 12px; right: 12px; width: auto; top: 64px; }
+}

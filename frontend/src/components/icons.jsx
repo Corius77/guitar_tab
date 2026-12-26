@@ -210,6 +210,15 @@ export const IconBook = (p) => (
   </Svg>
 )
 
+export const IconUsers = (p) => (
+  <Svg {...p}>
+    <circle cx="9" cy="8" r="3.2" />
+    <path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" />
+    <circle cx="17" cy="9" r="2.6" />
+    <path d="M16 14.6c2.9.1 5 2 5 5" />
+  </Svg>
+)
+
 // ── Podgląd kamery ───────────────────────────────────────────────────────────
 export const IconEye = (p) => (
   <Svg {...p}>

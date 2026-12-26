@@ -8,8 +8,12 @@ import { toggleAutoTakePanel, togglePreviewHidden, useAutoTakePanelHidden } from
 import { IconPlay, IconPause, IconStop, IconDrum, IconReset, IconLoop, IconClose, IconBookmark, IconWarning, IconMusicNote, IconEdit, IconTrash, IconEye } from './icons'
 import { paintBarHeat, clearBarHeat, paintLoopRange, paintBarNotes, BAR_NOTE_CLASS } from './barHeatOverlay'
 import { RAMP_GRADIENT_CSS, makeIntensityAt, songProgress, LEARNED_PLAYS } from '../utils/practiceHeat'
+import { getCoopSongHeat } from '../api/coop'
 import { useAuth } from '../context/AuthContext'
 import { usePlayer } from '../context/PlayerContext'
+import { createBackingAudio } from '../utils/backingAudio'
+import { useTabEditor } from '../hooks/useTabEditor'
+import TabEditPanel from './TabEditPanel'
 import { startSession, endSession, getSavedLoops, createSavedLoop, deleteSavedLoop, getBarNotes, saveBarNote } from '../api/practice'
 
 const BPM_MIN = 20
@@ -351,7 +355,12 @@ function applyMixToApi(at, score, solo, backing, idx) {
 }
 
 // ── Component ──────────────────────────────────────────────────────────────
-export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onStatsChange, countInApiRef, onCountInChange }) {
+export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onStatsChange, countInApiRef, onCountInChange, backing, canEdit, onTabSaved }) {
+  // Backing track z YT: { audioUrl, syncPoints } albo null. Tab gra normalnie (syntezator
+  // wyciszony), a audio filmu idzie za kursorem — patrz utils/backingAudio.js.
+  const backingRef = useRef(backing)
+  backingRef.current = backing
+  const backingAudioRef = useRef(null)
   const containerRef = useRef(null)
   const apiRef = useRef(null)
   const originalBpmRef = useRef(null)
@@ -502,6 +511,60 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   useEffect(() => { readyRef.current = ready }, [ready])
   useEffect(() => { bpmRef.current = bpm }, [bpm])
   useEffect(() => { masterVolumeRef.current = masterVolume; saveVolume(MASTER_VOLUME_STORAGE_KEY, masterVolume) }, [masterVolume])
+
+  // ── Backing track z YT ───────────────────────────────────────────────────
+  // Głośność master idzie do filmu, a syntezator milknie (metronom to nasz Web Audio,
+  // więc gra dalej). Wyłączenie backingu oddaje głośność syntezatorowi.
+  const backingUrl = backing?.audioUrl || null
+  useEffect(() => {
+    if (!backingUrl) return
+    const b = createBackingAudio()
+    b.setSource(backingUrl)
+    backingAudioRef.current = b
+    if (import.meta.env.DEV) window.__guitarBacking = b  // podgląd dryfu z konsoli
+    const at = apiRef.current
+    if (at) followBackingRef.current(at.tickPosition, playingRef.current)
+    return () => { b.destroy(); if (backingAudioRef.current === b) backingAudioRef.current = null }
+  }, [backingUrl])
+  useEffect(() => {
+    backingAudioRef.current?.setVolume(masterVolume)
+    if (apiRef.current) apiRef.current.masterVolume = backingUrl ? 0 : masterVolume
+  }, [masterVolume, backingUrl])
+  // ── Edycja tabu (E) ────────────────────────────────────────────────────
+  // Zmiana modelu = roundtrip GP7 i renderScore; scoreLoaded rozpoznaje to po
+  // editReloadRef i nie resetuje pętli, tempa ani wyboru ścieżki.
+  const editReloadRef = useRef(false)
+  const editor = useTabEditor({
+    apiRef, scoreRef, containerRef, songId,
+    reload: (score) => {
+      const at = apiRef.current
+      if (!at) return
+      editReloadRef.current = true
+      const idx = selectedTrackIndexRef.current
+      at.renderScore(score, idx != null && score.tracks[idx] ? [idx] : score.tracks.map((_, i) => i))
+    },
+    getStartCursor: () => ({
+      track: selectedTrackIndexRef.current ?? 0,
+      bar: Math.max(0, (currentBarRef.current || 1) - 1),
+    }),
+    onSaved: (song) => onTabSaved?.(song),
+  })
+  const editorRef = useRef(editor)
+  editorRef.current = editor
+
+  const followBackingRef = useRef(() => {})
+  followBackingRef.current = (tick, isPlaying) => {
+    const b = backingAudioRef.current
+    const at = apiRef.current
+    if (!b || !at) return
+    b.follow({
+      tickCache: at.tickCache,
+      syncPoints: backingRef.current?.syncPoints,
+      tick,
+      playing: isPlaying,
+      tempo: modifiedTempoRef.current,
+    })
+  }
   useEffect(() => { loopOnRef.current = loopOn }, [loopOn])
   useEffect(() => { loopStartRef.current = loopStart }, [loopStart])
   useEffect(() => { loopEndRef.current = loopEnd }, [loopEnd])
@@ -524,6 +587,24 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   useEffect(() => { barHeatOnRef.current = barHeatOn }, [barHeatOn])
   useEffect(() => { statsRef.current = stats }, [stats])
 
+  // Ślady kolegi (coop): ten sam utwór u niego = ten sam plik tabu (sha256).
+  // heatPeer = null → moje ślady, inaczej nazwa kolegi. Nie zapamiętujemy —
+  // po zmianie utworu wracamy do swoich.
+  const [peerHeats, setPeerHeats] = useState([])
+  const [heatPeer, setHeatPeer] = useState(null)
+  const heatPeerDataRef = useRef(null)
+  useEffect(() => {
+    setPeerHeats([])
+    setHeatPeer(null)
+    if (!songId || !user) return
+    let alive = true
+    getCoopSongHeat(songId)
+      .then(({ data }) => { if (alive) setPeerHeats(data.peers || []) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [songId, user])
+  heatPeerDataRef.current = heatPeer ? peerHeats.find(p => p.peer === heatPeer) ?? null : null
+
   const repaintBarHeat = () => {
     const at = apiRef.current
     const container = containerRef.current
@@ -537,6 +618,12 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     const lookup = at.boundsLookup ?? at.renderer?.boundsLookup
     // Kreskowanie nieruszonych dopiero, gdy cokolwiek już grane — w świeżym
     // utworze cały tab w paski to szum, a nie informacja
+    const peer = heatPeerDataRef.current
+    if (peer) {
+      const plays = peer.bar_plays || {}
+      paintBarHeat(container, lookup, makeIntensityAt({ measure_heat: plays }, null), Object.keys(plays).length > 0)
+      return
+    }
     const heat = statsRef.current?.measure_heat
     const anyPlayed = (heat && Object.keys(heat).length > 0) || liveBarsRef.current.size > 0
     paintBarHeat(container, lookup, makeIntensityAt(statsRef.current, liveBarsRef.current), anyPlayed)
@@ -547,7 +634,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   // Przemaluj gdy zmienią się dane albo przełącznik (render alphaTab woła to sam)
   useEffect(() => {
     repaintBarHeat()
-  }, [barHeatOn, stats, liveBarsTick])
+  }, [barHeatOn, stats, liveBarsTick, heatPeer, peerHeats])
 
   const toggleBarHeat = () => {
     setBarHeatOn(prev => {
@@ -776,7 +863,8 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
         const scrollEl = containerRef.current.closest('.app-main') || 'html,body'
 
         const at = new AlphaTabApi(containerRef.current, {
-          core: { useWorkers: true },
+          // includeNoteBounds: pozycje nut dla edytora tabu (zaznaczenie, klik w strunę)
+          core: { useWorkers: true, includeNoteBounds: true },
           player: {
             enablePlayer: true,
             enableCursor: true,
@@ -791,7 +879,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
         })
 
         at.metronomeVolume = 0
-        at.masterVolume = masterVolumeRef.current
+        at.masterVolume = backingRef.current ? 0 : masterVolumeRef.current
         at.midiEventsPlayedFilter = [ALPHATAB_METRONOME_EVENT_TYPE]
 
         at.midiEventsPlayed.on((e) => {
@@ -811,6 +899,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
         })
 
         apiRef.current = at
+        if (import.meta.env.DEV) window.__alphaTab = at  // podgląd z konsoli
 
         at.playerStateChanged.on((e) => {
           if (destroyed) return
@@ -821,6 +910,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           // Auto-start sesji przy pierwszym Play
           if (isPlaying) startSessionIfNeededRef.current()
           if (takeTimelineRef.current) pushTimelinePointRef.current(at.tickPosition, isPlaying)
+          followBackingRef.current(at.tickPosition, isPlaying)
         })
 
         at.playerPositionChanged.on((e) => {
@@ -828,6 +918,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           setCurrentTime(e.currentTime)
           setEndTime(e.endTime)
           if (e.modifiedTempo > 0) modifiedTempoRef.current = e.modifiedTempo
+          followBackingRef.current(e.currentTick, playingRef.current)
 
           // Aktualnie grany takt + zliczanie przejść przez takt.
           // Kolorowanie mierzy, ile razy takt faktycznie przeleciał pod
@@ -881,6 +972,12 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           startCountInRef.current?.(loopStartRef.current, true)
         })
 
+        // boundsLookup jest kompletny dopiero po postRenderFinished — zaznaczenie
+        // edytora liczone wcześniej trafiało w stary układ
+        at.postRenderFinished?.on(() => {
+          if (!destroyed) editorRef.current?.repaint()
+        })
+
         at.renderFinished.on(() => {
           if (destroyed) return
           setLoading(false)
@@ -888,6 +985,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           repaintBarHeatRef.current()
           repaintLoopRangeRef.current()
           repaintBarNotesRef.current?.()
+          editorRef.current?.repaint()
         })
 
         // Syntezator dostaje kanały dopiero gdy player jest gotowy — solo/mute
@@ -899,14 +997,20 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
 
         at.scoreLoaded.on((score) => {
           if (destroyed) return
-          const tempo = score?.tempo ?? 120
-          originalBpmRef.current = tempo
-          // Zapamiętane tempo z poprzedniego razu (o ile było) zamiast oryginału
-          const savedBpm = loadSavedBpm(songId)
-          const startBpm = savedBpm ?? tempo
-          setBpm(startBpm)
-          setBpmInput(String(startBpm))
-          at.playbackSpeed = startBpm / tempo
+          // Model podmieniony przez edytor tabu: przelicz takty, ale nie ruszaj
+          // tempa, pętli ani wyboru ścieżki (renderScore dostał już ścieżki)
+          const editReload = editReloadRef.current
+          editReloadRef.current = false
+          if (!editReload) {
+            const tempo = score?.tempo ?? 120
+            originalBpmRef.current = tempo
+            // Zapamiętane tempo z poprzedniego razu (o ile było) zamiast oryginału
+            const savedBpm = loadSavedBpm(songId)
+            const startBpm = savedBpm ?? tempo
+            setBpm(startBpm)
+            setBpmInput(String(startBpm))
+            at.playbackSpeed = startBpm / tempo
+          }
 
           // Wyciągnij pozycje taktów
           const bars = []
@@ -918,6 +1022,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           }
           // Numerator z pierwszego taktu — dla akcentu przy odliczaniu
           timeSigNumeratorRef.current = score?.masterBars?.[0]?.timeSignatureNumerator || 4
+          const prevCount = barPositionsRef.current.length
           barPositionsRef.current = bars
 
           // Wyciągnij markery sekcji (Intro / Zwrotka / Refren…) dla sidebara
@@ -932,6 +1037,15 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           setSections?.(sectionList)
           const count = bars.length
           setTotalBars(count)
+          if (editReload) {
+            scoreRef.current = score
+            // zakres „cały utwór” rośnie/maleje razem z utworem, inny tylko się mieści
+            setLoopStart(v => Math.min(v, count))
+            setLoopEnd(v => (v === prevCount ? count : Math.min(Math.max(v, 1), count)))
+            if (score?.tracks?.length > 1) setTracks([...score.tracks])
+            applyMixToApi(at, score, soloTrackRef.current, backingTrackRef.current, selectedTrackIndexRef.current)
+            return
+          }
           setLoopStart(1)
           setLoopEnd(count)
 
@@ -1046,6 +1160,8 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           const oe = e.originalEvent
           // Klik w karteczkę notatki to edycja, nie seek/drag
           if (oe?.target?.closest?.(`.${BAR_NOTE_CLASS}`)) return
+          // Tryb edycji tabu: klik zaznacza nutę, bez seeka i pętli
+          if (editorRef.current?.handleBeatDown(beat, oe)) return
           endDrag()
           dragRef.current = {
             bar: beat.voice.bar.index + 1, beat, moved: false,
@@ -1123,6 +1239,14 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   // ── Keyboard shortcuts ───────────────────────────────────────────────────
   useEffect(() => {
     const onKey = (e) => {
+      // Tryb edycji tabu przejmuje klawiaturę (też Ctrl+Z/Y/S), poza polami tekstowymi
+      const ae = document.activeElement
+      const inField = ae?.tagName === 'INPUT' || ae?.tagName === 'TEXTAREA' || ae?.tagName === 'SELECT' || ae?.isContentEditable
+      if (!inField && editorRef.current?.editing && editorRef.current.handleKey(e)) {
+        e.stopPropagation()  // PlayerPage słucha na window (V, Y) — w edycji nie
+        return
+      }
+
       // Skróty z modyfikatorem należą do przeglądarki (Ctrl+S, Ctrl+R, Cmd+L…)
       if (e.ctrlKey || e.metaKey || e.altKey) return
 
@@ -1212,7 +1336,6 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
             e.preventDefault()
             const newVol = posToVol(Math.min(1, volToPos(masterVolumeRef.current) + 0.05))
             setMasterVolume(newVol)
-            if (apiRef.current) apiRef.current.masterVolume = newVol
           }
           break
 
@@ -1221,7 +1344,6 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
             e.preventDefault()
             const newVol = posToVol(Math.max(0, volToPos(masterVolumeRef.current) - 0.05))
             setMasterVolume(newVol)
-            if (apiRef.current) apiRef.current.masterVolume = newVol
           }
           break
 
@@ -1264,6 +1386,12 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
 
         // ── Pętla — toggle / clear ────────────────────────────────────
         // ── Notatka do taktu ─────────────────────────────────────────
+        case 'e':
+        case 'E':
+          e.preventDefault()
+          toggleEditRef.current?.()
+          break
+
         case 'n':
         case 'N':
           // preventDefault — inaczej „n” wpadłoby do świeżo otwartego pola
@@ -1471,7 +1599,6 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   const handleVolume = (e) => {
     const v = posToVol(parseFloat(e.target.value))
     setMasterVolume(v)
-    if (apiRef.current) apiRef.current.masterVolume = v
   }
 
   // ── Metronome ─────────────────────────────────────────────────────────────
@@ -1710,6 +1837,20 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   setLoopRangeRef.current = setLoopRange
 
   // Klik na tabulaturze (bez przeciągnięcia) — patrz komentarz przy listenerach
+  // Wejście/wyjście z trybu edycji (przycisk EDYCJA, skrót E)
+  const toggleEdit = () => {
+    if (!canEdit) return
+    if (editorRef.current.editing) editorRef.current.stop()
+    else {
+      cancelCountInRef.current?.()
+      setShowSavedLoops(false)
+      setNoteBar(null)
+      editorRef.current.start()
+    }
+  }
+  const toggleEditRef = useRef(null)
+  toggleEditRef.current = toggleEdit
+
   const handleTabClick = (bar, beat, ev) => {
     const at = apiRef.current
     if (!at) return
@@ -1976,6 +2117,8 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     <>
     {showShortcuts && <KeyboardShortcutsModal onClose={() => setShowShortcuts(false)} />}
 
+    {editor.editing && <TabEditPanel editor={editor} onClose={toggleEdit} />}
+
     {showRiffs && scoreRef.current && (
       <RiffsModal
         score={scoreRef.current}
@@ -2204,6 +2347,19 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
             )}
           </div>
 
+          {canEdit && (
+            <div className="at-track-mix">
+              <button
+                className={`at-track-solo ${editor.editing ? 'at-track-solo--on' : ''}`}
+                onClick={toggleEdit}
+                disabled={!ready}
+                title={editor.editing
+                  ? 'Zakończ edycję tabu (E / Esc) — niezapisane zmiany trzeba zapisać albo odrzucić'
+                  : 'Edytuj tab: klik w nutę, cyfry wpisują próg, strzałki przesuwają (E)'}
+              >EDYCJA</button>
+            </div>
+          )}
+
           {/* Solo / podkład — tylko gdy plik ma więcej niż jedną ścieżkę */}
           {tracks.length > 1 && (
             <div className="at-track-mix">
@@ -2368,6 +2524,23 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
                 : 'Pokoloruj takty wg tego, ile razem razy je przerabiałeś (H)'}
             >ŚLADY</button>
 
+            {barHeatOn && peerHeats.length > 0 && (
+              <span className="at-heat-source" title="Czyje ślady pokazać — kolega ćwiczy ten sam plik tabu (coop)">
+                <button
+                  className={`at-heat-source-btn ${!heatPeer ? 'at-heat-source-btn--on' : ''}`}
+                  onClick={() => setHeatPeer(null)}
+                >moje</button>
+                {peerHeats.map(p => (
+                  <button
+                    key={p.peer}
+                    className={`at-heat-source-btn ${heatPeer === p.peer ? 'at-heat-source-btn--on' : ''}`}
+                    onClick={() => setHeatPeer(p.peer)}
+                    title={`Ślady: ${p.peer}${p.last_practiced ? ` (ostatnio ${new Date(p.last_practiced).toLocaleDateString('pl-PL')})` : ''}`}
+                  >{p.peer}</button>
+                ))}
+              </span>
+            )}
+
             {barHeatOn && (
               <span className="at-heat-legend" title="Czerwone — ćwiczone rzadko, zielone — najwięcej powtórzeń">
                 <span className="at-heat-legend-label">rzadko</span>
@@ -2379,7 +2552,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
               </span>
             )}
 
-            {progressInfo && progressInfo.played > 0 && (
+            {!heatPeer && progressInfo && progressInfo.played > 0 && (
               <button
                 className="at-progress-chip"
                 onClick={() => progressInfo.nextNewBar != null && leaveLoopTo(progressInfo.nextNewBar)}

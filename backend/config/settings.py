@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     'apps.accounts',
     'apps.songs',
     'apps.practice',
+    'apps.coop',
 ]
 
 MIDDLEWARE = [
@@ -81,7 +82,7 @@ STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path(config('MEDIA_ROOT', default=str(BASE_DIR / 'media')))  # druga instancja do testów coop = inny katalog
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'accounts.User'
@@ -119,6 +120,8 @@ CORS_ALLOWED_ORIGINS = [
     'http://localhost:5173',
     'http://127.0.0.1:5173',
 ]
+# druga instancja (test coop na :5174) — dopisz w .env: CORS_EXTRA_ORIGINS=http://localhost:5174
+CORS_ALLOWED_ORIGINS += [o for o in config('CORS_EXTRA_ORIGINS', default='').split(',') if o]
 CORS_ALLOW_CREDENTIALS = True
 
 # ── File upload limits ────────────────────────────────────────────────────────
@@ -143,3 +146,11 @@ CAPTURE = {
 PLUGIN_TOKEN = config('PLUGIN_TOKEN', default='')
 # Login usera, jako który działa plugin. Pusty = pierwszy superuser.
 PLUGIN_USER = config('PLUGIN_USER', default='')
+
+# ── Coop: wymiana z kolegą przez relay na Raspberry Pi (relay/app.py) ──────────────
+# Puste = coop wyłączony. Token = ten, który relay ma w RELAY_TOKENS dla tej instancji.
+COOP_RELAY_URL = config('COOP_RELAY_URL', default='')
+COOP_TOKEN = config('COOP_TOKEN', default='')
+# Login, którego postępy wysyłamy. Pusty = PLUGIN_USER albo pierwszy superuser.
+COOP_USER = config('COOP_USER', default='')
+COOP_SHARE_PROGRESS = config('COOP_SHARE_PROGRESS', default=True, cast=bool)

@@ -59,6 +59,8 @@ class Song(models.Model):
         User, on_delete=models.SET_NULL, null=True, related_name='songs'
     )
     play_count = models.PositiveIntegerField(default=0)
+    # sha256 pliku tabu — ten sam utwór u kolegi (coop) poznajemy po treści pliku, nie po id
+    tab_sha256 = models.CharField(max_length=64, blank=True, db_index=True)
     # Kiedy ostatnio otwarto w playerze — biblioteka sortuje po tym domyślnie
     last_opened_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -69,6 +71,29 @@ class Song(models.Model):
 
     def __str__(self):
         return f'{self.artist} – {self.title}'
+
+    def compute_tab_sha256(self) -> str:
+        import hashlib
+        if not self.tab_file:
+            return ''
+        h = hashlib.sha256()
+        self.tab_file.open('rb')
+        try:
+            for chunk in self.tab_file.chunks():
+                h.update(chunk)
+        finally:
+            self.tab_file.close()
+        return h.hexdigest()
+
+    def save(self, *args, **kwargs):
+        if self.tab_file and not self.tab_sha256:
+            try:
+                self.tab_sha256 = self.compute_tab_sha256()
+                if kwargs.get('update_fields') is not None:
+                    kwargs['update_fields'] = list(set(kwargs['update_fields']) | {'tab_sha256'})
+            except (OSError, ValueError):
+                pass  # plik jeszcze nie zapisany — policzy się przy następnym save
+        super().save(*args, **kwargs)
 
     def increment_play_count(self):
         Song.objects.filter(pk=self.pk).update(
@@ -82,6 +107,11 @@ class SongVideo(models.Model):
     url = models.URLField(max_length=500)
     title = models.CharField(max_length=255, blank=True, help_text="Optional title for this video")
     created_at = models.DateTimeField(auto_now_add=True)
+    # backing track: film zamiast syntezatora, sync_points = FlatSyncPoint[] alphaTaba
+    is_backing = models.BooleanField(default=False)
+    sync_points = models.JSONField(null=True, blank=True)
+    sync_confidence = models.FloatField(null=True, blank=True)
+    synced_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['created_at']
