@@ -3,7 +3,7 @@ import { useLibrary } from '../context/LibraryContext'
 import { usePlayer } from '../context/PlayerContext'
 import { useAuth } from '../context/AuthContext'
 import { useCoop } from '../context/CoopContext'
-import Logo from './Logo'
+import Logo, { LogoMark } from './Logo'
 import { IconHome, IconBook, IconUsers, IconChartLine, IconSearch, IconPlus, IconMusicNote } from './icons'
 import './Sidebar.css'
 
@@ -52,7 +52,7 @@ export default function Sidebar({ collapsed, onToggle }) {
   if (collapsed) {
     return (
       <aside className="sidebar sidebar-collapsed">
-        <Link to="/" className="sb-mini-logo" title="GuitarTab"><img src="/logo.svg" alt="GuitarTab" /></Link>
+        <Link to="/" className="sb-mini-logo" title="GuitarTab"><LogoMark /></Link>
         <div className="sb-nav-collapsed">
           {NAV.map(({ to, label, Icon }) => (
             <Link key={to} to={to} title={label} aria-label={label} className={`sb-icon-item ${location.pathname === to ? 'active' : ''}`}>

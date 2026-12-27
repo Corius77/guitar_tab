@@ -1,5 +1,5 @@
 // Logo apki: napis cięty jak z plakatu, a „A” w GUITAR to Flying V z gryfem w górę. Litery są narysowane
-// ręcznie (wielokąty, żaden font). Ta sama gitara, sama, jest w public/logo.svg (favicon).
+// ręcznie (wielokąty, żaden font). Favicon (public/logo.svg) = to samo GT na pomarańczowej naklejce.
 // `worn` = zadrapania; tylko w dużym rozmiarze, w panelu bocznym robi się z nich szum.
 export default function Logo({ height = 60, worn = false }) {
   return (
@@ -19,6 +19,18 @@ export default function Logo({ height = 60, worn = false }) {
         <path d="M43.0 -9.4H49.400000000000006M43.5 -11.9H48.900000000000006" stroke="#e7ddc9" strokeWidth="1.2" strokeLinecap="round" />
         <path d="M44.9 7.6 44.9 -7.0 44.0 -8.6 46.2 -15.0 48.4 -8.6 47.6 -7.0 47.6 7.6Z" fill="#e7ddc9" />
         <path d="M43.7 10.4H48.7" stroke="#100e0b" strokeWidth="1.3" />
+      </g>
+    </svg>
+  )
+}
+
+/** Znak do zwiniętego panelu: „G” i „T” wzięte z napisu. */
+export function LogoMark({ size = 36 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" role="img" aria-label="GuitarTab">
+      <g transform="translate(1.4 3.6) scale(1.22)">
+        <path d="M10.4 -0.7 2.3 -1.4 -0.4 2.8 0.9 18.4 4.1 22.0 11.0 20.8 11.9 16.6 11.3 8.8 6.0 9.5 6.4 12.7 7.8 12.7 7.9 17.1 5.0 17.6 3.9 3.6 5.4 2.6 9.9 3.3Z" fill="#e7ddc9" />
+        <path d="M68.2 -1.0 79.9 -3.0 79.8 1.3 76.6 1.7 77.9 20.4 74.0 19.6 72.8 2.2 68.8 2.9Z" transform="translate(-56.6 .6)" fill="#d17a45" />
       </g>
     </svg>
   )

@@ -281,7 +281,7 @@
 /* ── Tryb zwinięty: ikony bez ramek, aktywna z kreską przy krawędzi ─ */
 .sidebar-collapsed { align-items: center; padding: 14px 0 10px; gap: 4px; }
 .sb-mini-logo { display: block; margin-bottom: 10px; }
-.sb-mini-logo img { display: block; width: 36px; height: 36px; }
+.sb-mini-logo svg { display: block; }
 .sb-nav-collapsed { display: flex; flex-direction: column; gap: 4px; }
 .sb-list-collapsed {
   flex: 1; min-height: 0; width: 100%; overflow-y: auto; scrollbar-width: none;
