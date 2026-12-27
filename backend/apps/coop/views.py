@@ -16,9 +16,9 @@ from apps.practice.serializers import VideoTakeSerializer
 from apps.songs.models import Song
 
 from . import actions, sync
-from .challenges import check_challenges
+from .challenges import check_challenges, fastest_take
 from .models import (
-    Challenge, CoopState, OutboxEvent, PeerDaySummary, PeerFile, PeerSongProgress, PeerTake, SharedTake, TakeComment,
+    Challenge, CoopNews, CoopState, OutboxEvent, PeerDaySummary, PeerFile, PeerSongProgress, PeerTake, SharedTake, TakeComment,
 )
 
 
@@ -34,6 +34,7 @@ def _status():
         'notes': sync.notes(),
         'pending': OutboxEvent.objects.filter(status=OutboxEvent.PENDING).count(),
         'failed': OutboxEvent.objects.filter(status=OutboxEvent.FAILED).count(),
+        'unseen': CoopNews.objects.filter(seen_at=None).count(),
         'relay_used': st.relay_used,
         'relay_max': st.relay_max,
     }
@@ -44,6 +45,32 @@ class CoopStatusView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        return Response(_status())
+
+
+class CoopNewsView(APIView):
+    """GET /api/coop/news/ — ostatnie 50 nowości od kolegi (nagrania, komentarze, wyzwania, wyniki)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response({'news': [
+            {'id': n.id, 'kind': n.kind, 'ref': n.ref, 'peer': n.peer, 'data': n.data,
+             'created_at': n.created_at, 'seen': n.seen_at is not None}
+            for n in CoopNews.objects.all()[:50]], 'status': _status()})
+
+
+class CoopNewsSeenView(APIView):
+    """POST /api/coop/news/seen/ {ids: [...]} — przeczytane; bez ids = wszystkie."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        ids = request.data.get('ids')
+        qs = CoopNews.objects.filter(seen_at=None)
+        if ids is not None:
+            if not isinstance(ids, list) or not all(isinstance(i, int) for i in ids):
+                return Response({'detail': 'ids: lista liczb.'}, status=status.HTTP_400_BAD_REQUEST)
+            qs = qs.filter(id__in=ids)
+        qs.update(seen_at=timezone.now())
         return Response(_status())
 
 
@@ -211,8 +238,10 @@ class CoopFeedView(APIView):
                 'video_url': d['video_url'], 'audio_url': d['audio_url'], 'thumbnail_url': d['thumbnail_url'],
                 'song_file_url': d['song_file_url'], 'files_state': 'done', 'duet_with': sh.take.duet_with,
             })
+        peer_songs = {(p.peer, p.song_sha): p for p in PeerSongProgress.objects.select_related('file')}
         for pt in PeerTake.objects.select_related('video', 'audio', 'thumb'):
             song = local_by_sha.get(pt.song_sha)
+            ps = peer_songs.get((pt.peer, pt.song_sha)) if pt.song_sha else None
             states = [pf.status for pf in (pt.video, pt.audio) if pf]
             state = ('expired' if PeerFile.EXPIRED in states else
                      'done' if states and all(s == PeerFile.DONE for s in states) else 'pending')
@@ -227,6 +256,10 @@ class CoopFeedView(APIView):
                 'thumbnail_url': _peer_url(request, pt.thumb),
                 'song_file_url': request.build_absolute_uri(song.tab_file.url) if song and song.tab_file else None,
                 'files_state': state, 'duet_with': pt.duet_with,
+                # nie mam tego utworu, ale tab kolegi już doszedł → „Dodaj do biblioteki” przy nagraniu
+                'peer_song_id': ps.id if ps and not song and ps.file and ps.file.status == PeerFile.DONE else None,
+                'can_duet': bool(song and pt.tab_timeline and pt.audio_started_at is not None
+                                 and pt.audio and pt.audio.status == PeerFile.DONE),
             })
         far = timezone.now() - timedelta(days=36500)
         items.sort(key=lambda x: x['recorded_at'] or far, reverse=True)
@@ -272,9 +305,10 @@ def _known_peers() -> set[str]:
             | set(PeerTake.objects.values_list('peer', flat=True)))
 
 
-def _challenge_dict(ch, local_by_sha, peers):
+def _challenge_dict(ch, local_by_sha, peers, user):
     results = {r.player: r for r in ch.results.all()}
     song = local_by_sha.get(ch.song_sha)
+    mine = fastest_take(user, ch)
     players = [''] + sorted({p for p in results if p} | ({ch.author} if ch.author else set()) | peers)
     return {
         'uid': ch.uid, 'mine': ch.author == '', 'author': _who(ch.author),
@@ -282,6 +316,7 @@ def _challenge_dict(ch, local_by_sha, peers):
         'measure_start': ch.measure_start, 'measure_end': ch.measure_end, 'target_bpm': ch.target_bpm,
         'due': ch.due, 'overdue': bool(ch.due and ch.due < local_date(timezone.now()) and not ch.closed),
         'note': ch.note, 'closed': ch.closed, 'created_at': ch.created_at,
+        'my_best_bpm': mine.bpm if mine else None,
         'results': [{'player': _who(p), 'mine': p == '', 'done': p in results,
                      'bpm': results[p].bpm if p in results else None,
                      'take_uid': results[p].take_uid if p in results else '',
@@ -299,7 +334,7 @@ class CoopChallengesView(APIView):
             sync.start_background()
         local_by_sha = {s.tab_sha256: s for s in Song.objects.exclude(tab_sha256='')}
         peers = _known_peers()
-        return Response({'challenges': [_challenge_dict(ch, local_by_sha, peers)
+        return Response({'challenges': [_challenge_dict(ch, local_by_sha, peers, request.user)
                                         for ch in Challenge.objects.prefetch_related('results')],
                          'songs': [{'id': s.id, 'title': s.title, 'artist': s.artist}
                                    for s in Song.objects.exclude(tab_sha256='').order_by('title')]})

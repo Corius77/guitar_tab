@@ -3,12 +3,14 @@ from django.urls import path
 from .views import (
     CoopChallengeDetailView, CoopDuetRenderView, CoopSongPeerTakesView, CoopChallengesView, CoopCommentDetailView, CoopCommentsView, CoopFeedView,
     CoopImportSongView, CoopOverviewView, CoopSharedTakesView, CoopShareTakeView, CoopSongHeatView,
-    CoopStatusView, CoopSyncView,
+    CoopNewsSeenView, CoopNewsView, CoopStatusView, CoopSyncView,
 )
 
 urlpatterns = [
     path('status/', CoopStatusView.as_view(), name='coop-status'),
     path('sync/', CoopSyncView.as_view(), name='coop-sync'),
+    path('news/', CoopNewsView.as_view(), name='coop-news'),
+    path('news/seen/', CoopNewsSeenView.as_view(), name='coop-news-seen'),
     path('overview/', CoopOverviewView.as_view(), name='coop-overview'),
     path('songs/<int:song_id>/heat/', CoopSongHeatView.as_view(), name='coop-song-heat'),
     path('peer-songs/<int:pk>/import/', CoopImportSongView.as_view(), name='coop-import-song'),

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { IconGuitar } from '../components/icons'
+import Logo from '../components/Logo'
 import './AuthPage.css'
 
 export default function LoginPage() {
@@ -22,7 +22,7 @@ export default function LoginPage() {
       await login(form.username, form.password)
       navigate(from, { replace: true })
     } catch (err) {
-      setError(err.response?.data?.detail || 'Invalid credentials.')
+      setError(err.response?.data?.detail || 'Zła nazwa użytkownika albo hasło.')
     } finally {
       setLoading(false)
     }
@@ -31,12 +31,12 @@ export default function LoginPage() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div className="auth-logo"><IconGuitar /></div>
-        <h1>Sign in to GuitarTab</h1>
+        <div className="auth-logo"><Logo size={48} /></div>
+        <h1>Zaloguj się do GuitarTab</h1>
 
         <form onSubmit={handleSubmit}>
           <label>
-            Username
+            Nazwa użytkownika
             <input
               autoFocus
               value={form.username}
@@ -45,7 +45,7 @@ export default function LoginPage() {
             />
           </label>
           <label>
-            Password
+            Hasło
             <input
               type="password"
               value={form.password}
@@ -57,12 +57,12 @@ export default function LoginPage() {
           {error && <div className="auth-error">{error}</div>}
 
           <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
-            {loading ? 'Signing in…' : 'Sign In'}
+            {loading ? 'Loguję…' : 'Zaloguj się'}
           </button>
         </form>
 
         <p className="auth-switch">
-          Don't have an account? <Link to="/register">Sign Up</Link>
+          Nie masz konta? <Link to="/register">Załóż konto</Link>
         </p>
       </div>
     </div>

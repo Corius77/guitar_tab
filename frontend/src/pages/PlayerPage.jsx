@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
-import { useParams, Link, useNavigate } from 'react-router-dom'
+import { useParams, Link, useLocation, useNavigate } from 'react-router-dom'
 import { getSong, deleteSong, playSong, addSongVideo, deleteSongVideo, updateSongVideo, ensureBackingAudio } from '../api/songs'
 import { getSongStats } from '../api/practice'
 import AlphaTabPlayer from '../components/AlphaTabPlayer'
@@ -7,17 +7,26 @@ import HeatmapModal from '../components/HeatmapModal'
 import { autoSyncBacking } from '../utils/autoSyncBacking'
 import { useAuth } from '../context/AuthContext'
 import { useLibrary } from '../context/LibraryContext'
-import { IconPlay, IconVideo, IconPlus, IconEdit, IconClose, IconChartBar, IconChevronLeft } from '../components/icons'
+import { useFeedback } from '../components/ui/Feedback'
+import { parsePlayerParams } from '../utils/playerLink'
+import { IconPlay, IconVideo, IconPlus, IconEdit, IconClose, IconChevronLeft, IconTrash } from '../components/icons'
 import './PlayerPage.css'
 import '../components/HeatmapModal.css'
 
-const DIFF_LABELS = ['', 'Beginner', 'Easy', 'Intermediate', 'Hard', 'Expert']
+const DIFF_LABELS = ['', 'Dla początkujących', 'Łatwy', 'Średni', 'Trudny', 'Ekspert']
 
 export default function PlayerPage() {
   const { id } = useParams()
   const { user } = useAuth()
-  const { touchSong } = useLibrary()
+  const { touchSong, removeSong } = useLibrary()
   const navigate = useNavigate()
+  const location = useLocation()
+  const { confirm, form, toast } = useFeedback()
+  // Wejście „prosto do grania” (?from&to&bpm&duet&ch); key = każde kliknięcie linku działa od nowa
+  const preset = useMemo(() => {
+    const p = parsePlayerParams(location.search)
+    return p && { ...p, key: location.key, songId: Number(id) }
+  }, [location.search, location.key, id])
   const [song, setSong] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -53,25 +62,34 @@ export default function PlayerPage() {
   }
 
   const handleAddYoutube = async () => {
-    const url = window.prompt('Paste YouTube video URL:')
-    if (!url) return
-    const title = window.prompt('Optional title for this video:')
+    const data = await form({
+      title: 'Dodaj film z YouTube', ok: 'Dodaj',
+      fields: [
+        { name: 'url', label: 'Adres filmu', type: 'url', placeholder: 'https://www.youtube.com/watch?v=…', required: true },
+        { name: 'title', label: 'Nazwa (opcjonalnie)', placeholder: 'np. wersja z koncertu' },
+      ],
+    })
+    if (!data) return
+    if (!getYouTubeId(data.url)) { toast('To nie wygląda na link do filmu z YouTube.', 'error'); return }
     try {
-      const { data } = await addSongVideo({ song: id, url, title })
-      setSong(prev => ({ ...prev, videos: [...prev.videos, data] }))
-      // If it's the first video, it will be active automatically
+      const { data: video } = await addSongVideo({ song: id, url: data.url, title: data.title })
+      setSong(prev => ({ ...prev, videos: [...prev.videos, video] }))
+      toast('Dodano film')
     } catch {
-      alert('Failed to add YouTube video.')
+      toast('Nie udało się dodać filmu.', 'error')
     }
   }
 
-  const handleDeleteVideo = async (videoId, e) => {
+  const handleDeleteVideo = async (video, e) => {
     e.stopPropagation()
-    if (!window.confirm('Remove this video?')) return
+    if (!await confirm({
+      title: 'Usunąć film?', ok: 'Usuń', danger: true,
+      text: video.sync_points?.length ? 'Zniknie też jego synchronizacja z tabem (backing YT).' : undefined,
+    })) return
     try {
-      await deleteSongVideo(videoId)
-      const removedIndex = song.videos.findIndex(v => v.id === videoId)
-      const newVideos = song.videos.filter(v => v.id !== videoId)
+      await deleteSongVideo(video.id)
+      const removedIndex = song.videos.findIndex(v => v.id === video.id)
+      const newVideos = song.videos.filter(v => v.id !== video.id)
       setSong(prev => ({ ...prev, videos: newVideos }))
       // usuniecie karty przed aktywna przesuwa indeksy - trzymaj sie tego samego wideo
       setActiveVideoIndex(idx => {
@@ -79,22 +97,21 @@ export default function PlayerPage() {
         return Math.min(Math.max(0, next), Math.max(0, newVideos.length - 1))
       })
     } catch {
-      alert('Failed to delete video.')
+      toast('Nie udało się usunąć filmu.', 'error')
     }
   }
 
   const handleRenameVideo = async (video, e) => {
     e.stopPropagation()
-    const newTitle = window.prompt('Enter new title for this video:', video.title || '')
-    if (newTitle === null) return
+    const data = await form({
+      title: 'Nazwa filmu', ok: 'Zapisz', fields: [{ name: 'title', label: 'Nazwa', value: video.title || '' }],
+    })
+    if (!data) return
     try {
-      const { data } = await updateSongVideo(video.id, { title: newTitle })
-      setSong(prev => ({
-        ...prev,
-        videos: prev.videos.map(v => v.id === video.id ? data : v)
-      }))
+      const { data: updated } = await updateSongVideo(video.id, { title: data.title })
+      patchVideo(updated)
     } catch {
-      alert('Failed to rename video.')
+      toast('Nie udało się zmienić nazwy.', 'error')
     }
   }
 
@@ -130,7 +147,7 @@ export default function PlayerPage() {
       const { data } = await updateSongVideo(video.id, { is_backing: !video.is_backing })
       patchVideo(data)
     } catch {
-      alert('Nie udało się zmienić ustawienia.')
+      toast('Nie udało się zmienić ustawienia.', 'error')
     }
   }
 
@@ -290,7 +307,7 @@ export default function PlayerPage() {
         setTabUrl(data.tab_file_url ? `${data.tab_file_url}?v=${encodeURIComponent(data.updated_at || '')}` : null)
         playSong(id).then(() => touchSong(Number(id))).catch(() => {})
       })
-      .catch(() => { if (!cancelled) setError('Tab not found.') })
+      .catch(() => { if (!cancelled) setError('Nie znaleziono tego utworu.') })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -301,6 +318,7 @@ export default function PlayerPage() {
     const handleKeyDown = (e) => {
       // Ctrl+V / Cmd+V to wklejanie, nie skrót do wideo
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+      if (document.querySelector('.modal')) return
       // Don't trigger if user is typing in an input
       const tag = document.activeElement?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
@@ -325,13 +343,18 @@ export default function PlayerPage() {
   }, [showYoutube, song?.videos, handleCloseYoutube, backingYtId])
 
   const handleDelete = async () => {
-    if (!window.confirm(`Delete "${song.title}"?`)) return
+    if (!await confirm({
+      title: `Usunąć „${song.title}”?`, ok: 'Usuń utwór', danger: true,
+      text: 'Znikną też statystyki ćwiczeń, zapisane pętle, notatki, filmy i nagrania audio tego utworu. Nagrania wideo w dzienniku zostaną. Tego nie da się cofnąć.',
+    })) return
     setDeleting(true)
     try {
       await deleteSong(id)
+      removeSong(song.id)
+      toast('Utwór usunięty')
       navigate('/')
     } catch {
-      alert('Failed to delete.')
+      toast('Nie udało się usunąć utworu.', 'error')
       setDeleting(false)
     }
   }
@@ -345,7 +368,7 @@ export default function PlayerPage() {
   if (error) return (
     <div className="player-error">
       <p>{error}</p>
-      <Link to="/" className="btn btn-ghost"><IconChevronLeft /> Back</Link>
+      <Link to="/" className="btn btn-ghost"><IconChevronLeft /> Wróć</Link>
     </div>
   )
 
@@ -367,9 +390,9 @@ export default function PlayerPage() {
         <div className="player-tags">
           {song.genre && <span className="tag">{song.genre.name}</span>}
           {song.difficulty && <span className="tag">{DIFF_LABELS[song.difficulty]}</span>}
-          <span className="tag"><IconPlay /> {song.play_count.toLocaleString()} plays</span>
-          {song.uploaded_by && (
-            <span className="tag tag-uploader">by {song.uploaded_by}</span>
+          <span className="tag"><IconPlay /> {song.play_count.toLocaleString('pl-PL')} odtworzeń</span>
+          {song.uploaded_by && song.uploaded_by !== user?.username && (
+            <span className="tag tag-uploader">od: {song.uploaded_by}</span>
           )}
           {song.videos?.length > 0 ? (
             <button 
@@ -380,38 +403,18 @@ export default function PlayerPage() {
             </button>
           ) : isOwner && (
             <button className="tag tag-yt-add" onClick={handleAddYoutube}>
-              <IconPlus /> Add YouTube Video
-            </button>
-          )}
-          {backingYtId && (
-            <button
-              className={`tag tag-backing ${backingOn ? 'active' : ''}`}
-              onClick={(e) => { setBackingOn(on => !on); e.currentTarget.blur() }}
-              title={backingAudioErr
-                ? `Backing track: ${backingAudioErr}`
-                : backingOn
-                  ? (backingAudioUrl
-                    ? 'Backing track z YouTube włączony — zamiast syntezatora gra audio filmu, idzie za tabem (Y)'
-                    : 'Pobieram audio filmu…')
-                  : 'Graj do audio z filmu YouTube zamiast syntezatora; pętle, BPM i metronom działają jak zwykle (Y)'}
-            >
-              <IconVideo /> {backingOn && !backingAudioUrl && !backingAudioErr ? 'Backing YT…' : 'Backing YT'}
+              <IconPlus /> Dodaj film z YouTube
             </button>
           )}
           {isOwner && song.videos?.length > 0 && (
-            <button className="tag tag-edit" onClick={handleAddYoutube} title="Add Another Video">
+            <button className="tag tag-edit" onClick={handleAddYoutube} title="Dodaj kolejny film">
               <IconPlus />
             </button>
           )}
         </div>
         {isOwner && (
-          <button
-            className="btn btn-danger btn-sm"
-            onClick={handleDelete}
-            disabled={deleting}
-          >
-            {deleting ? 'Deleting…' : 'Delete'}
-          </button>
+          <button className="tag tag-edit" onClick={handleDelete} disabled={deleting}
+            title="Usuń utwór (zapyta o potwierdzenie)"><IconTrash /></button>
         )}
       </div>
 
@@ -436,7 +439,7 @@ export default function PlayerPage() {
                     {isOwner && (
                       <div className="yt-tab-actions">
                         <button className="yt-tab-action yt-tab-rename" onClick={(e) => handleRenameVideo(v, e)} title="Zmień nazwę"><IconEdit /></button>
-                        <button className="yt-tab-action yt-tab-delete" onClick={(e) => handleDeleteVideo(v.id, e)} title="Usuń wideo"><IconClose /></button>
+                        <button className="yt-tab-action yt-tab-delete" onClick={(e) => handleDeleteVideo(v, e)} title="Usuń wideo"><IconClose /></button>
                       </div>
                     )}
                   </div>
@@ -494,29 +497,23 @@ export default function PlayerPage() {
         onStatsChange={fetchStats}
         countInApiRef={countInApiRef}
         onCountInChange={setYtCountInOn}
+        preset={preset}
+        onChallenge={({ from, to, bpm }) => navigate(
+          `/coop?tab=challenges&song=${song.id}&from=${from}&to=${to}&bpm=${bpm}`)}
+        moreItems={[
+          song.videos?.length > 0
+            ? { label: 'Film z YouTube', keys: 'V', badge: song.videos.length, onClick: () => setShowYoutube(true) }
+            : isOwner && { label: 'Dodaj film z YouTube', onClick: handleAddYoutube },
+          user && stats?.total_sessions > 0 && { label: 'Statystyki ćwiczeń', onClick: () => setHeatmapOpen(true) },
+        ].filter(Boolean)}
         backing={backingProp}
+        backingYt={backingYtId ? {
+          on: backingOn,
+          loading: backingOn && !backingAudioUrl && !backingAudioErr,
+          error: backingAudioErr,
+          toggle: () => setBackingOn(on => !on),
+        } : null}
       />
-
-      <div className="player-fabs">
-        {song.videos?.length > 0 && (
-          <button 
-            className={`yt-fab ${showYoutube ? 'active' : ''}`} 
-            onClick={() => showYoutube ? handleCloseYoutube() : setShowYoutube(true)} 
-            title="Odtwarzacz YouTube"
-          >
-            <span className="yt-fab-icon"><IconVideo /></span>
-            <span className="yt-fab-text">Wideo ({song.videos.length})</span>
-          </button>
-        )}
-
-        {user && stats && stats.total_sessions > 0 && (
-          <button className="hm-fab" onClick={() => setHeatmapOpen(true)} title="Statystyki ćwiczeń">
-            <span className="hm-fab-icon"><IconChartBar /></span>
-            <span className="yt-fab-text">Statystyki</span>
-            <span className="hm-fab-dot" />
-          </button>
-        )}
-      </div>
 
       {heatmapOpen && stats && (
         <HeatmapModal stats={stats} onClose={() => setHeatmapOpen(false)} />

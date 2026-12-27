@@ -2,7 +2,9 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useLibrary } from '../context/LibraryContext'
 import { usePlayer } from '../context/PlayerContext'
 import { useAuth } from '../context/AuthContext'
-import { IconGuitar, IconBook, IconUsers, IconChartLine, IconSearch, IconPlus, IconMusicNote } from './icons'
+import { useCoop } from '../context/CoopContext'
+import Logo from './Logo'
+import { IconPlay, IconBook, IconUsers, IconChartLine, IconSearch, IconPlus, IconMusicNote } from './icons'
 import './Sidebar.css'
 
 const ORDERING_OPTIONS = [
@@ -12,6 +14,21 @@ const ORDERING_OPTIONS = [
   { value: 'artist', label: 'Wykonawca A–Z' },
   { value: '-play_count', label: 'Najczęściej grane' },
 ]
+
+const NAV = [
+  { to: '/', label: 'Dziś', Icon: IconPlay },
+  { to: '/journal', label: 'Dziennik', Icon: IconBook },
+  { to: '/progress', label: 'Progresja', Icon: IconChartLine },
+  { to: '/coop', label: 'Coop', Icon: IconUsers },
+]
+
+// Przy „Coop”: liczba nowości od kolegi, a gdy sync nie działa — kropka z opisem błędu
+function CoopBadge() {
+  const { unseen, configured, status } = useCoop()
+  if (unseen > 0) return <span className="sb-badge" title="Nowości od kolegi">{unseen > 99 ? '99+' : unseen}</span>
+  if (configured && status?.last_error) return <span className="sb-badge sb-badge--err" title={`Coop: ${status.last_error}`} />
+  return null
+}
 
 export default function Sidebar({ collapsed, onToggle }) {
   const { songs, loading, next, loadMore, search, setSearch, ordering, setOrdering, setShowUpload } = useLibrary()
@@ -34,6 +51,13 @@ export default function Sidebar({ collapsed, onToggle }) {
       <aside className="sidebar sidebar-collapsed">
         <button className="sb-collapse-btn" onClick={onToggle} title="Rozwiń">»</button>
         <button className="sb-new-icon" onClick={() => setShowUpload(true)} title="Nowa tabulatura"><IconPlus /></button>
+        <div className="sb-nav-collapsed">
+          {NAV.map(({ to, label, Icon }) => (
+            <Link key={to} to={to} title={label} className={`sb-icon-item ${location.pathname === to ? 'active' : ''}`}>
+              <Icon />{to === '/coop' && <CoopBadge />}
+            </Link>
+          ))}
+        </div>
         <nav className="sb-list-collapsed">
           {songs.map(s => (
             <Link
@@ -46,23 +70,6 @@ export default function Sidebar({ collapsed, onToggle }) {
             </Link>
           ))}
         </nav>
-        <div className="sb-bottom-collapsed">
-          <Link
-            to="/progress"
-            className={`sb-icon-item ${location.pathname === '/progress' ? 'active' : ''}`}
-            title="Progresja"
-          ><IconChartLine /></Link>
-          <Link
-            to="/journal"
-            className={`sb-icon-item ${location.pathname === '/journal' ? 'active' : ''}`}
-            title="Dziennik"
-          ><IconBook /></Link>
-          <Link
-            to="/coop"
-            className={`sb-icon-item ${location.pathname === '/coop' ? 'active' : ''}`}
-            title="Coop — postępy kolegi"
-          ><IconUsers /></Link>
-        </div>
       </aside>
     )
   }
@@ -72,10 +79,18 @@ export default function Sidebar({ collapsed, onToggle }) {
     <aside className="sidebar">
       <div className="sb-top">
         <Link to="/" className="sb-brand">
-          <span className="brand-icon"><IconGuitar /></span>
-          <span className="brand-name">GuitarTab</span>
+          <Logo />
+          <span className="brand-name">Guitar<b>Tab</b></span>
         </Link>
         <button className="sb-collapse-btn" onClick={onToggle} title="Zwiń">«</button>
+      </div>
+
+      <div className="sb-nav">
+        {NAV.map(({ to, label, Icon }) => (
+          <Link key={to} to={to} className={`sb-bottom-link ${location.pathname === to ? 'active' : ''}`}>
+            <Icon /> {label}{to === '/coop' && <CoopBadge />}
+          </Link>
+        ))}
       </div>
 
       <button className="btn btn-primary sb-new" onClick={() => setShowUpload(true)}>
@@ -135,19 +150,6 @@ export default function Sidebar({ collapsed, onToggle }) {
       </nav>
 
       <div className="sb-bottom">
-        <Link
-          to="/progress"
-          className={`sb-bottom-link ${location.pathname === '/progress' ? 'active' : ''}`}
-        ><IconChartLine /> Progresja</Link>
-        <Link
-          to="/journal"
-          className={`sb-bottom-link ${location.pathname === '/journal' ? 'active' : ''}`}
-        ><IconBook /> Dziennik</Link>
-        <Link
-          to="/coop"
-          className={`sb-bottom-link ${location.pathname === '/coop' ? 'active' : ''}`}
-        ><IconUsers /> Coop</Link>
-
         {user ? (
           <div className="sb-user">
             <span className="sb-username">{user.username}</span>

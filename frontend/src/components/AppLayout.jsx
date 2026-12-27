@@ -7,7 +7,8 @@ import PlayerPage from '../pages/PlayerPage'
 import ProgressPage from '../pages/ProgressPage'
 import JournalPage from '../pages/JournalPage'
 import CoopPage from '../pages/CoopPage'
-import { useCoopAutoSync } from '../hooks/useCoopAutoSync'
+import { CoopProvider } from '../context/CoopContext'
+import { FeedbackProvider } from './ui/Feedback'
 import { LibraryProvider, useLibrary } from '../context/LibraryContext'
 import { PlayerProvider } from '../context/PlayerContext'
 import { useAuth } from '../context/AuthContext'
@@ -27,7 +28,6 @@ function LayoutInner() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
   const { showUpload, setShowUpload, prependSong } = useLibrary()
   const navigate = useNavigate()
-  useCoopAutoSync()
 
   const toggleCollapsed = () => {
     setCollapsed(prev => {
@@ -67,7 +67,11 @@ export default function AppLayout() {
   return (
     <LibraryProvider>
       <PlayerProvider>
-        <LayoutInner />
+        <CoopProvider>
+          <FeedbackProvider>
+            <LayoutInner />
+          </FeedbackProvider>
+        </CoopProvider>
       </PlayerProvider>
     </LibraryProvider>
   )

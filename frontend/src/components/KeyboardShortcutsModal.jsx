@@ -8,12 +8,13 @@ const SHORTCUTS = [
     group: 'Odtwarzanie',
     icon: <IconPlay />,
     items: [
-      { keys: ['Space'], label: 'Play / Pause' },
+      { keys: ['Space'], label: 'Graj / pauza' },
       { keys: ['S'], label: 'Stop' },
       { keys: ['←'], label: 'Takt wstecz' },
       { keys: ['→'], label: 'Takt naprzód' },
       { keys: ['Shift', '←→'], label: 'Skok o 4 takty' },
       { keys: ['Home'], label: 'Początek pętli / utworu' },
+      { keys: ['W'], label: 'Menu „Więcej” w dolnym pasku' },
     ],
   },
   {

@@ -30,12 +30,10 @@
   text-decoration: none;
   min-width: 0;
 }
-.sb-brand .brand-icon {
-  display: inline-flex;
-  font-size: 21px;
-  color: var(--accent);
-  filter: drop-shadow(0 0 6px #b86a3e55);
-}
+.sb-brand .logo-mark { flex-shrink: 0; }
+/* kolor wprost, bo inaczej link bierze fiolet :visited z przeglądarki */
+.sb-brand .brand-name { color: var(--text); font-family: var(--font-serif); font-size: 19px; }
+.sb-brand .brand-name b { font-weight: inherit; color: var(--accent); }
 
 .sb-collapse-btn {
   background: var(--surface-2);
@@ -212,7 +210,15 @@
 }
 .sb-loadmore:hover { background: var(--surface-3); color: var(--text); }
 
-/* ── Dół: progresja + user ─────────────────────────────────────── */
+/* ── Nawigacja: Dziś / Dziennik / Progresja / Coop ─────────────── */
+.sb-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.sb-badge {
+  margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--accent); color: #fff; font: 600 11px/18px var(--font-sans); text-align: center;
+}
+.sb-badge--err { min-width: 9px; width: 9px; height: 9px; padding: 0; background: #c9543a; }
+
+/* ── Dół: user  ─────────────────────────────────────── */
 .sb-bottom {
   display: flex;
   flex-direction: column;
@@ -290,14 +296,10 @@
   gap: 4px;
   align-items: center;
 }
-.sb-bottom-collapsed {
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-  width: 100%;
-  display: flex;
-  justify-content: center;
-}
+.sb-nav-collapsed { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.sb-icon-item .sb-badge { position: absolute; top: -4px; right: -4px; }
 .sb-icon-item {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;

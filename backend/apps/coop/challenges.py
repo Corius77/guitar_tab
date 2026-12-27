@@ -8,13 +8,19 @@ from .snapshots import coop_user
 from .sync import enqueue
 
 
-def best_take(user, ch: Challenge):
-    """Najszybszy gotowy take na tym utworze, który obejmuje cały fragment i ma BPM ≥ cel."""
+def fastest_take(user, ch: Challenge):
+    """Mój najszybszy gotowy take od rzucenia wyzwania, który obejmuje cały fragment (cel albo jeszcze nie)."""
     return (VideoTake.objects
             .filter(user=user, song__tab_sha256=ch.song_sha, status=VideoTake.STATUS_READY,
                     measure_start__lte=ch.measure_start, measure_end__gte=ch.measure_end,
-                    bpm__gte=ch.target_bpm, created_at__gte=ch.created_at)
+                    bpm__isnull=False, created_at__gte=ch.created_at)
             .order_by('-bpm', 'created_at').first())
+
+
+def best_take(user, ch: Challenge):
+    """Take, który zalicza wyzwanie: najszybszy, o ile ma BPM ≥ cel."""
+    take = fastest_take(user, ch)
+    return take if take and take.bpm >= ch.target_bpm else None
 
 
 def check_challenges(user=None) -> int:

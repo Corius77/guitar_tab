@@ -1,0 +1,15 @@
+.modal-backdrop.ui-backdrop { z-index: 2500; }
+.modal.ui-dialog { width: min(420px, 94vw); }
+.ui-dialog-text { margin: 0; color: var(--text-2); font-size: 14px; }
+.ui-dialog label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--text-2); }
+
+.ui-toasts {
+  position: fixed; top: 18px; right: 18px; z-index: 2600;
+  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+.ui-toast {
+  background: var(--surface-3); border: 1px solid var(--border-2); border-left: 3px solid var(--green);
+  border-radius: var(--radius); color: var(--text); font-size: 13px; padding: 9px 14px; max-width: 340px;
+  box-shadow: 0 10px 30px #0008;
+}
+.ui-toast--error { border-left-color: #c9543a; }

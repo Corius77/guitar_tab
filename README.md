@@ -147,7 +147,7 @@ guitar_tab/
 ├── frontend/
 │   └── src/
 │       ├── api/           # axios client, auth, songs, practice
-│       ├── components/    # AlphaTabPlayer, MeasureHeatmap, Navbar, …
+│       ├── components/    # AlphaTabPlayer, MeasureHeatmap, Sidebar, …
 │       ├── context/       # AuthContext
 │       └── pages/         # HomePage, PlayerPage, ProgressPage, …
 ├── start.bat
@@ -190,6 +190,8 @@ guitar_tab/
 | `DELETE` | `/api/practice/songs/{id}/bar-notes/{bar}/` | Delete a bar note |
 | `GET` | `/api/coop/status/` | Coop: relay configured?, last sync, queue |
 | `POST` | `/api/coop/sync/` | Coop: start a background sync with the relay |
+| `GET` | `/api/coop/news/` | Coop: last 50 news from the peer (takes, comments, challenges, results) |
+| `POST` | `/api/coop/news/seen/` | Coop: mark news as read (`{ids}` or all) |
 | `GET` | `/api/coop/overview/` | Coop: my vs peer's minutes (14 days), peer's songs |
 | `GET` | `/api/coop/songs/{id}/heat/` | Coop: peer's bar plays on this song (matched by tab file sha256) |
 | `POST` | `/api/coop/peer-songs/{id}/import/` | Coop: add the peer's tab to my library |
@@ -224,6 +226,7 @@ guitar_tab/
 | `N` | Note for the current bar |
 | `D` | Duet (coop) — pod tabem gra nagranie kolegi z tego utworu, idzie za kursorem |
 | `E` | Edycja tabu — klik w nutę, `0–9` próg (dwie cyfry szybko = 10–30), `←/→` beat, `Ctrl+←/→` takt, `↑/↓` struna, `Del` nuta, `Shift+Del` beat, `I` wstaw pauzę, `−`/`+` wartość, `.` kropka, `R` pauza, `Ctrl+Z/Y` cofnij/ponów, `Ctrl+S` zapisz (.gp, stary plik do `media/songs/backups/`) |
+| `W` | „Więcej” — edycja, notatki, zapisane pętle, głośność metronomu, film, statystyki |
 | `V` | Show / hide YouTube video |
 | `Y` | Backing track z YouTube zamiast syntezatora — audio filmu idzie za tabem (pętle, BPM, metronom działają) |
 | `K` | AUTO-REC — record a video take to the journal on every Play |
@@ -250,6 +253,8 @@ Szczegóły: `../guitar_recorder/README.md`.
 ## Coop z kolegą (relay na Raspberry Pi)
 
 Każdy ma swoją instancję apki, a postępy wymieniają się przez mały relay (`relay/`, instrukcja instalacji na Pi w `relay/README.md`). W `backend/.env` ustaw `COOP_RELAY_URL` i `COOP_TOKEN`. Apka synchronizuje się przy starcie i co 5 minut. Strona **Coop** porównuje minuty z ostatnich 14 dni i pokazuje utwory kolegi; jego tab można dodać do swojej biblioteki jednym klikiem. Na tabie przy **ŚLADY** przełącznik „moje / kolega” pokazuje, które takty ćwiczył kolega. Przy take'u w dzienniku jest „Udostępnij koledze”: zakładka **Nagrania** pokazuje udostępnione take'i obu stron z tabem pod wideo i komentarzami (można je przypiąć do miejsca w nagraniu). Zakładka **Wyzwania** to fragment w docelowym BPM; zalicza go sam take z AUTO-REC, który obejmuje fragment w co najmniej tym tempie.
+
+**Nowości:** liczba przy „Coop” w panelu bocznym mówi, ile rzeczy od kolegi czeka; lista jest na stronie **Coop** i na ekranie **Dziś**. „Ćwicz” przy wyzwaniu i „Zagraj duet” przy nagraniu otwierają tab od razu na właściwych taktach i w tempie.
 
 **Duet:** w playerze przycisk **DUET** (`D`) puszcza pod tabem nagranie kolegi z tego utworu, a jego dźwięk idzie za kursorem jak podkład. Take nagrany w tym czasie przez AUTO-REC pamięta, z czym był, i można z niego zrobić MP4 z obydwoma nagraniami obok siebie (na razie przy tym samym BPM).
 

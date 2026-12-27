@@ -1,107 +1,3 @@
-.home {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 40px 20px 80px;
-}
-
-/* ── Header ──────────────────────────────────────────────────── */
-.home-header {
-  margin-bottom: 28px;
-}
-
-.home-title {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
-.home-title h1 {
-  font-size: 28px;
-  font-weight: 800;
-  color: var(--text);
-  margin: 0;
-  letter-spacing: -0.5px;
-}
-
-.song-count {
-  color: var(--text-muted);
-  font-size: 14px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 2px 10px;
-}
-
-/* ── Toolbar ─────────────────────────────────────────────────── */
-.home-toolbar {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.search-box {
-  flex: 1;
-  min-width: 200px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0 14px;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.search-box:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-dim);
-}
-
-.search-icon {
-  color: var(--text-muted);
-  font-size: 14px;
-  flex-shrink: 0;
-}
-
-.search-box input {
-  background: none;
-  border: none;
-  box-shadow: none;
-  padding: 10px 0;
-  color: var(--text);
-  font-size: 14px;
-  outline: none;
-  width: 100%;
-}
-.search-box input::placeholder { color: var(--text-muted); }
-
-.ordering-select {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px 14px;
-  color: var(--text-2);
-  font-size: 14px;
-  outline: none;
-  cursor: pointer;
-  transition: border-color 0.15s;
-}
-.ordering-select:focus { border-color: var(--accent); }
-
-/* ── Song list ───────────────────────────────────────────────── */
-.song-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.list-loading {
-  display: flex;
-  justify-content: center;
-  padding: 48px;
-}
-
 .spinner {
   width: 32px;
   height: 32px;
@@ -112,23 +8,6 @@
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }
-
-.empty-state {
-  text-align: center;
-  padding: 100px 20px;
-  color: var(--text-muted);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  font-size: 16px;
-}
-
-.load-more {
-  display: flex;
-  justify-content: center;
-  margin-top: 28px;
-}
 
 /* ── Ekran powitalny (gdy żadna tabulatura nie jest otwarta) ───── */
 .welcome {
@@ -167,25 +46,6 @@
   margin: 0 0 8px;
 }
 
-.welcome-recent {
-  margin-top: 26px;
-  width: 100%;
-}
-
-.welcome-recent-label {
-  font-size: 11px;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  margin-bottom: 10px;
-}
-
-.welcome-recent-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 .welcome-recent-item {
   display: flex;
   flex-direction: column;
@@ -212,3 +72,31 @@
   font-size: 12px;
   color: var(--text-muted);
 }
+
+/* ── Ekran „Dziś” ──────────────────────────────────────────────── */
+.today { max-width: 900px; margin: 0 auto; padding: 36px 20px 80px; }
+.today h1 { font-size: 30px; margin: 0 0 18px; color: var(--text); }
+.today h3 { font-size: 16px; margin: 0 0 10px; color: var(--text); }
+.td-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+.td-card {
+  display: flex; flex-direction: column; gap: 6px; padding: 18px 20px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg);
+}
+.td-label { font-size: 12px; color: var(--text-2); }
+.td-card h2 { font-size: 24px; margin: 0; color: var(--text); }
+.td-artist { color: var(--accent); font-family: var(--font-serif); }
+.td-big { font-family: var(--font-serif); font-size: 30px; line-height: 1.2; color: var(--text); }
+.td-line { font-size: 13px; color: var(--text-2); }
+.td-progress { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-2); margin-top: 6px; }
+.td-progress-bar { flex: 1; height: 5px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.td-progress-bar i { display: block; height: 100%; background: var(--accent); }
+.td-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.td-actions .btn, .welcome-inner .btn { text-decoration: none; }
+.td-more { font-size: 13px; color: var(--text-2); margin-top: auto; }
+.td-head .td-more { margin: 0; }
+.td-more:hover { color: var(--text); }
+.td-wide { margin-top: 28px; }
+.td-wide .coop-news + h3 { margin-top: 20px; }
+.td-head { display: flex; justify-content: space-between; align-items: baseline; }
+.td-recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+@media (max-width: 760px) { .td-grid { grid-template-columns: 1fr; } }

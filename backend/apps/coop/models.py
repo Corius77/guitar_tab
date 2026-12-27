@@ -5,6 +5,7 @@ działa też bez sieci) i ściąga zdarzenia kolegi (kursor w CoopState). To, co
 kolegi, trzymamy osobno (Peer*), żeby nie mieszało się z moimi statystykami.
 """
 from django.db import models
+from django.utils import timezone
 
 
 class CoopState(models.Model):
@@ -186,3 +187,21 @@ class ChallengeResult(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['challenge', 'player'], name='uniq_challenge_player')]
+
+
+class CoopNews(models.Model):
+    """Co przyszło od kolegi (lista nowości i licznik przy „Coop”). Tworzą to handlery w sync.py."""
+    TAKE, COMMENT, CHALLENGE, RESULT = 'take', 'comment', 'challenge', 'result'
+    kind = models.CharField(max_length=12)
+    ref = models.CharField(max_length=32)                       # uid take'a / komentarza / wyzwania
+    peer = models.CharField(max_length=50)
+    data = models.JSONField(default=dict)                       # to, co pokazuje lista
+    created_at = models.DateTimeField(default=timezone.now)     # kiedy dotarło do mnie
+    seen_at = models.DateTimeField(null=True, blank=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        constraints = [models.UniqueConstraint(fields=['kind', 'ref', 'peer'], name='uniq_coop_news')]
+
+    def __str__(self):
+        return f'{self.peer}: {self.kind} {self.ref}'

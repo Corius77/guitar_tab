@@ -1,25 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { getCoopOverview, importPeerSong, runCoopSync } from '../api/coop'
+import { getCoopOverview, importPeerSong } from '../api/coop'
+import { useCoop } from '../context/CoopContext'
+import { useFeedback } from '../components/ui/Feedback'
+import { ago, fmtMin } from '../utils/coopNews'
+import CoopNews from '../components/coop/CoopNews'
 import { useLibrary } from '../context/LibraryContext'
 import CoopTakes from '../components/coop/CoopTakes'
 import CoopChallenges from '../components/coop/CoopChallenges'
 import './CoopPage.css'
-
-function ago(iso) {
-  if (!iso) return 'nigdy'
-  const s = (Date.now() - new Date(iso).getTime()) / 1000
-  if (s < 90) return 'przed chwilą'
-  if (s < 3600) return `${Math.round(s / 60)} min temu`
-  if (s < 86400) return `${Math.round(s / 3600)} h temu`
-  return new Date(iso).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' })
-}
-
-function fmtMin(m) {
-  if (!m) return '0 min'
-  const h = Math.floor(m / 60)
-  return h ? `${h} h ${m % 60} min` : `${m} min`
-}
 
 const sum = (a) => a.reduce((x, y) => x + y, 0)
 
@@ -79,57 +68,57 @@ function PeerSongs({ peer, onImport, importing }) {
   )
 }
 
+function NoPeerYet() {
+  return (
+    <div className="coop-empty">
+      Od kolegi jeszcze nic nie przyszło. U niego trzeba:
+      <ol className="coop-steps">
+        <li>zainstalować apkę (<code>setup.bat</code>) i uruchomić ją przez <code>start.bat</code>,</li>
+        <li>wpisać w <code>backend/.env</code> ten sam <code>COOP_RELAY_URL</code> co u Ciebie i jego własny <code>COOP_TOKEN</code>,</li>
+        <li>wejść na tę stronę i kliknąć „Synchronizuj”.</li>
+      </ol>
+    </div>
+  )
+}
+
 export default function CoopPage() {
+  const { status: st, version, sync } = useCoop()
+  const { toast } = useFeedback()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [importing, setImporting] = useState(null)
   const navigate = useNavigate()
   const { prependSong } = useLibrary()
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') || 'progress'
-  const setTab = (t) => setParams(t === 'progress' ? {} : { tab: t }, { replace: true })
-  const [preset, setPreset] = useState(null)
-  const onStatus = useCallback((st) => setData(d => d && { ...d, status: st }), [])
-  const challengeFrom = (take) => {
-    setPreset({ song_id: String(take.local_song_id), measure_start: String(take.measure_start),
-      measure_end: String(take.measure_end ?? take.measure_start), target_bpm: String(take.bpm) })
-    setTab('challenges')
-  }
+  const tab = params.get('tab') || 'news'
+  const setTab = (t) => setParams(t === 'news' ? {} : { tab: t }, { replace: true })
+  const challengeFrom = (take) => setParams({
+    tab: 'challenges', song: take.local_song_id, from: take.measure_start,
+    to: take.measure_end ?? take.measure_start, bpm: take.bpm,
+  })
 
   const load = useCallback(() => {
     getCoopOverview()
       .then(({ data }) => { setData(data); setError('') })
       .catch(() => setError('Nie udało się wczytać danych coop.'))
   }, [])
+  useEffect(() => { load() }, [load, version])
 
-  useEffect(() => { load() }, [load])
-
-  // W trakcie synchronizacji odświeżaj co 2 s, potem przestań
-  const running = data?.status?.running
-  useEffect(() => {
-    if (!running) return
-    const t = setInterval(load, 2000)
-    return () => clearInterval(t)
-  }, [running, load])
-
-  const sync = () => {
-    runCoopSync().then(({ data: st }) => setData(d => d && { ...d, status: st })).catch(() => {}).finally(load)
-  }
-
+  // s = { id: peer-song, title, artist } — z listy utworów kolegi albo z karty nagrania
   const onImport = (s) => {
     setImporting(s.id)
-    importPeerSong(s.id)
+    return importPeerSong(s.id)
       .then(({ data: r }) => {
         if (!r.existing && prependSong) prependSong({ id: r.song_id, title: s.title, artist: s.artist })
-        navigate(`/player/${r.song_id}`)
+        toast(`„${s.title}” jest w Twojej bibliotece`)
+        return r.song_id
       })
-      .catch(err => setError(err.response?.data?.detail || 'Nie udało się dodać utworu.'))
+      .catch(err => { toast(err.response?.data?.detail || 'Nie udało się dodać utworu.', 'error'); return null })
       .finally(() => setImporting(null))
   }
 
-  if (!data) return <div className="coop-page">{error ? <p className="coop-error">{error}</p> : <div className="spinner" />}</div>
+  if (!data || !st) return <div className="coop-page">{error ? <p className="coop-error">{error}</p> : <div className="spinner" />}</div>
 
-  const st = data.status
   return (
     <div className="coop-page">
       <header className="coop-header">
@@ -137,12 +126,13 @@ export default function CoopPage() {
           <h1>Coop</h1>
           <p className="coop-sub">
             {st.configured
-              ? <>Jako <strong>{st.me || '?'}</strong> · ostatni sync {ago(st.last_ok_at)}{st.pending ? ` · ${st.pending} w kolejce` : ''}</>
+              ? <>Jako <strong>{st.me || '?'}</strong> · ostatni sync {ago(st.last_ok_at)}{st.pending ? ` · do wysłania: ${st.pending}` : ''}</>
               : <>Relay nieskonfigurowany — dopisz <code>COOP_RELAY_URL</code> i <code>COOP_TOKEN</code> do <code>backend/.env</code> (instrukcja w <code>relay/README.md</code>).</>}
           </p>
         </div>
         {st.configured && (
-          <button className="coop-btn" onClick={sync} disabled={st.running}>
+          <button className="coop-btn" onClick={sync} disabled={st.running}
+            title="Dzieje się też samo: przy starcie apki i co 5 minut">
             {st.running ? 'Synchronizuję…' : 'Synchronizuj'}
           </button>
         )}
@@ -153,17 +143,20 @@ export default function CoopPage() {
       {error && <p className="coop-error">{error}</p>}
 
       <nav className="coop-tabs">
-        {[['progress', 'Postępy'], ['takes', 'Nagrania'], ['challenges', 'Wyzwania']].map(([k, label]) => (
-          <button key={k} className={`coop-tab ${tab === k ? 'coop-tab--on' : ''}`} onClick={() => setTab(k)}>{label}</button>
+        {[['news', 'Nowości'], ['takes', 'Nagrania'], ['challenges', 'Wyzwania'], ['progress', 'Postępy']].map(([k, label]) => (
+          <button key={k} className={`coop-tab ${tab === k ? 'coop-tab--on' : ''}`} onClick={() => setTab(k)}>
+            {label}{k === 'news' && st.unseen > 0 && ` (${st.unseen})`}
+          </button>
         ))}
       </nav>
 
-      {tab === 'takes' && <CoopTakes onChallenge={challengeFrom} onStatus={onStatus} />}
-      {tab === 'challenges' && <CoopChallenges preset={preset} />}
+      {tab === 'news' && <CoopNews empty={data.peers.length === 0 && st.configured
+        ? <NoPeerYet /> : <p className="coop-empty">Nic nowego. Pojawią się tu nagrania, komentarze i wyzwania od kolegi.</p>} />}
+      {tab === 'takes' && <CoopTakes onChallenge={challengeFrom} onImport={onImport} importing={importing}
+        focusUid={params.get('take')} focusT={params.get('t')} />}
+      {tab === 'challenges' && <CoopChallenges params={params} />}
 
-      {tab === 'progress' && st.configured && data.peers.length === 0 && (
-        <p className="coop-empty">Od kolegi jeszcze nic nie przyszło. Jego apka wyśle postępy przy swoim pierwszym syncu.</p>
-      )}
+      {tab === 'progress' && st.configured && data.peers.length === 0 && <NoPeerYet />}
 
       {tab === 'progress' && data.peers.map(peer => {
         const me = data.me
@@ -185,7 +178,8 @@ export default function CoopPage() {
             </div>
             <MinutesChart days={data.days} me={me} peer={peer} />
             <h2>Utwory: {peer.name}</h2>
-            <PeerSongs peer={peer} onImport={onImport} importing={importing} />
+            <PeerSongs peer={peer} importing={importing}
+              onImport={song => onImport(song).then(id => id && navigate(`/player/${id}`))} />
           </section>
         )
       })}

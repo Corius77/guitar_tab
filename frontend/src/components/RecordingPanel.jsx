@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
+import { useFeedback } from './ui/Feedback'
 import './RecordingPanel.css'
 import {
   getAudioInputDevices,
@@ -22,6 +23,7 @@ export default function RecordingPanel({
   onStopPlayback,
   disabled,
 }) {
+  const { confirm } = useFeedback()
   const [open, setOpen] = useState(false)
   const [devices, setDevices] = useState([])
   const [deviceId, setDeviceId] = useState(() => localStorage.getItem(LS_DEVICE_KEY) || '')
@@ -147,7 +149,7 @@ export default function RecordingPanel({
   }
 
   const handleDelete = async (id) => {
-    if (!confirm('Usunąć nagranie?')) return
+    if (!await confirm({ title: 'Usunąć nagranie?', ok: 'Usuń', danger: true })) return
     try {
       await deleteRecording(id)
       setRecordings(prev => prev.filter(r => r.id !== id))

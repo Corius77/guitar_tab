@@ -4,8 +4,11 @@ import KeyboardShortcutsModal from './KeyboardShortcutsModal'
 import RecordingPanel from './RecordingPanel'
 import RiffsModal from './RiffsModal'
 import AutoTakeRecorder from './AutoTakeRecorder'
+import PlayerMoreMenu from './PlayerMoreMenu'
+import ChallengeStrip from './coop/ChallengeStrip'
+import { useCoop } from '../context/CoopContext'
 import { toggleAutoTakePanel, togglePreviewHidden, useAutoTakePanelHidden } from '../hooks/useCameraCapture'
-import { IconPlay, IconPause, IconStop, IconDrum, IconReset, IconLoop, IconClose, IconBookmark, IconWarning, IconMusicNote, IconEdit, IconTrash, IconEye } from './icons'
+import { IconPlay, IconPause, IconStop, IconDrum, IconReset, IconLoop, IconClose, IconWarning, IconMusicNote, IconTrash } from './icons'
 import { paintBarHeat, clearBarHeat, paintLoopRange, paintBarNotes, BAR_NOTE_CLASS } from './barHeatOverlay'
 import { RAMP_GRADIENT_CSS, makeIntensityAt, songProgress, LEARNED_PLAYS } from '../utils/practiceHeat'
 import { getCoopSongHeat, getCoopSongPeerTakes } from '../api/coop'
@@ -13,6 +16,7 @@ import { useAuth } from '../context/AuthContext'
 import { usePlayer } from '../context/PlayerContext'
 import { createBackingAudio } from '../utils/backingAudio'
 import { makeTakeMapper, takeLabel } from '../utils/duetAudio'
+import { barsLabel } from '../utils/playerLink'
 import { useTabEditor } from '../hooks/useTabEditor'
 import TabEditPanel from './TabEditPanel'
 import { startSession, endSession, getSavedLoops, createSavedLoop, deleteSavedLoop, getBarNotes, saveBarNote } from '../api/practice'
@@ -357,7 +361,7 @@ function applyMixToApi(at, score, solo, backing, idx) {
 }
 
 // ── Component ──────────────────────────────────────────────────────────────
-export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onStatsChange, countInApiRef, onCountInChange, backing, canEdit, onTabSaved }) {
+export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onStatsChange, countInApiRef, onCountInChange, backing, backingYt, canEdit, onTabSaved, preset, moreItems, onChallenge }) {
   // Backing track z YT: { audioUrl, syncPoints } albo null. Tab gra normalnie (syntezator
   // wyciszony), a audio filmu idzie za kursorem — patrz utils/backingAudio.js.
   const backingRef = useRef(backing)
@@ -408,6 +412,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   const showShortcutsRef = useRef(false)
   const showRiffsRef = useRef(false)
   const showSavedLoopsRef = useRef(false)
+  const showMoreRef = useRef(false)
 
   // Gest myszy na tabulaturze: { bar, beat, moved } od mousedown do mouseup
   const dragRef = useRef(null)
@@ -429,6 +434,9 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
 
   // Ścieżki (tracki) pliku GP
   const scoreRef = useRef(null)
+  const midiLoadedRef = useRef(false)   // załadowanie MIDI cofa pozycję na początek…
+  const pendingBarRef = useRef(null)     // …więc skok z linku powtarzamy po nim
+  const loadedSongRef = useRef(null)   // songId wczytanego tabu (przy zmianie utworu `ready` jest przez chwilę stary)
 
   // ── Sekcje / nawigacja z sidebara ───────────────────────────────────────────
   const { setSections, registerSeek, clearPlayer } = usePlayer()
@@ -454,6 +462,10 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
 
   // Modal skrótów
   const [showShortcuts, setShowShortcuts] = useState(false)
+
+  // Menu „Więcej” w dolnym pasku
+  const [showMore, setShowMore] = useState(false)
+  showMoreRef.current = showMore
 
   // Modal analizy riffów
   const [showRiffs, setShowRiffs] = useState(false)
@@ -546,13 +558,14 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   const duetMapRef = useRef(null)
   const duetVolumeRef = useRef(duetVolume)
   useEffect(() => { duetUidRef.current = duetUid; if (duetUid) duetLastRef.current = duetUid }, [duetUid])
-  useEffect(() => {
-    setPeerTakes([]); setDuetUid(null); duetLastRef.current = null
+  const { version: coopVersion, configured: coopOn } = useCoop()
+  useEffect(() => { setPeerTakes([]); setDuetUid(null); duetLastRef.current = null }, [songId, user])
+  useEffect(() => {   // także po syncu (nowe nagranie) i po wejściu z linku — bez wyłączania duetu
     if (!songId || !user) return
     let alive = true
     getCoopSongPeerTakes(songId).then(({ data }) => { if (alive) setPeerTakes(data.takes || []) }).catch(() => {})
     return () => { alive = false }
-  }, [songId, user])
+  }, [songId, user, coopVersion, preset?.key])
   const duetTake = duetUid ? peerTakes.find(t => t.uid === duetUid) ?? null : null
   useEffect(() => {
     if (!duetTake) return
@@ -568,7 +581,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
       d.destroy()
       if (duetAudioRef.current === d) { duetAudioRef.current = null; duetMapRef.current = null }
     }
-  }, [duetTake]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [duetTake?.uid]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     duetVolumeRef.current = duetVolume
     duetAudioRef.current?.setVolume(duetVolume)
@@ -901,7 +914,11 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
         setSelectedTrackIndex(null)
         selectedTrackIndexRef.current = null
         scoreRef.current = null
+        loadedSongRef.current = null
+        midiLoadedRef.current = false
+        pendingBarRef.current = null
         setShowRiffs(false)
+        setShowMore(false)
         liveBarsRef.current = new Map()
 
         const { AlphaTabApi } = await import('@coderline/alphatab')
@@ -1051,6 +1068,17 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           applyMixToApi(at, scoreRef.current, soloTrackRef.current, backingTrackRef.current, selectedTrackIndexRef.current)
         })
 
+        at.midiLoaded.on(() => {
+          if (destroyed) return
+          midiLoadedRef.current = true
+          const bar = pendingBarRef.current
+          pendingBarRef.current = null
+          if (bar == null || playingRef.current) return
+          if (loopOnRef.current) applyLoopRangeRef.current?.(loopStartRef.current, loopEndRef.current)
+          seekToBarRef.current?.(bar)
+          scrollToLinkedBarRef.current?.(bar)
+        })
+
         at.scoreLoaded.on((score) => {
           if (destroyed) return
           // Model podmieniony przez edytor tabu: przelicz takty, ale nie ruszaj
@@ -1129,6 +1157,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           selectedTrackIndexRef.current = activeTrackIdx
           applyMixToApi(at, score, soloTrackRef.current, backingTrackRef.current, activeTrackIdx)
 
+          loadedSongRef.current = songId
           setReady(true)
         })
 
@@ -1295,6 +1324,9 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   // ── Keyboard shortcuts ───────────────────────────────────────────────────
   useEffect(() => {
     const onKey = (e) => {
+      // Otwarte okno (potwierdzenie, dodawanie tabu…) — klawisze należą do niego
+      if (document.querySelector('.modal')) return
+
       // Tryb edycji tabu przejmuje klawiaturę (też Ctrl+Z/Y/S), poza polami tekstowymi
       const ae = document.activeElement
       const inField = ae?.tagName === 'INPUT' || ae?.tagName === 'TEXTAREA' || ae?.tagName === 'SELECT' || ae?.isContentEditable
@@ -1315,6 +1347,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
       // Escape = wyjście z tego, co akurat przeszkadza: pole → panel → odliczanie
       if (key === 'Escape') {
         if (typing) { el.blur(); return }
+        if (showMoreRef.current) { setShowMore(false); return }
         if (showShortcutsRef.current) { setShowShortcuts(false); return }
         if (showRiffsRef.current) { setShowRiffs(false); return }
         if (showSavedLoopsRef.current) { setShowSavedLoops(false); return }
@@ -1459,6 +1492,12 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           openNoteEditorRef.current?.()
           break
 
+        // ── Menu „Więcej” ────────────────────────────────────────────
+        case 'w':
+        case 'W':
+          setShowMore(prev => !prev)
+          break
+
         case 'l':
         case 'L':
           toggleLoopRef.current()
@@ -1568,7 +1607,8 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   seekToBarRef.current = seekToBar
 
   // ── BPM ──────────────────────────────────────────────────────────────────
-  const applyBpm = (newBpm) => {
+  // save = false: tempo z linku (wyzwanie, duet) nie nadpisuje zapamiętanego dla utworu
+  const applyBpm = (newBpm, save = true) => {
     const clamped = Math.max(BPM_MIN, Math.min(BPM_MAX, newBpm))
     setBpm(clamped)
     setBpmInput(String(clamped))
@@ -1576,7 +1616,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
       apiRef.current.playbackSpeed = clamped / originalBpmRef.current
       if (takeTimelineRef.current) pushTimelinePoint(undefined, playingRef.current)
     }
-    saveBpm(songId, clamped)
+    if (save) saveBpm(songId, clamped)
     return clamped
   }
   applyBpmRef.current = applyBpm
@@ -1628,6 +1668,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     setSoloTrack(next)
     soloTrackRef.current = next
     saveSoloPref(next)
+    if (next && backingYt?.on) backingYt.toggle()  // solo / podkład / backing YT: albo-albo
     if (next && backingTrackRef.current) {
       // Solo i podkład się wykluczają
       setBackingTrack(false)
@@ -1646,6 +1687,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     setBackingTrack(next)
     backingTrackRef.current = next
     saveBackingPref(next)
+    if (next && backingYt?.on) backingYt.toggle()
     if (next && soloTrackRef.current) {
       setSoloTrack(false)
       soloTrackRef.current = false
@@ -1654,6 +1696,19 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     applyMixToApi(apiRef.current, scoreRef.current, soloTrackRef.current, backingTrackRef.current, selectedTrackIndexRef.current)
   }
   toggleBackingRef.current = toggleBacking
+
+  // Backing YT włączony (przycisk, Y albo zapamiętany) gasi solo i podkład
+  const backingYtOn = !!backingYt?.on
+  useEffect(() => {
+    if (!backingYtOn || (!soloTrackRef.current && !backingTrackRef.current)) return
+    setSoloTrack(false)
+    soloTrackRef.current = false
+    saveSoloPref(false)
+    setBackingTrack(false)
+    backingTrackRef.current = false
+    saveBackingPref(false)
+    applyMixToApi(apiRef.current, scoreRef.current, false, false, selectedTrackIndexRef.current)
+  }, [backingYtOn])
 
   // ── Volume ────────────────────────────────────────────────────────────────
   const handleVolume = (e) => {
@@ -2168,6 +2223,53 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     }
   }
 
+  // ── Wejście z linku (utils/playerLink.js): pętla, tempo, duet ─────────────
+  // Raz na wejście (preset.key), dopiero gdy wczytany jest TEN utwór — scoreLoaded
+  // zeruje pętlę i przywraca zapamiętane tempo, więc wcześniej wszystko by przepadło.
+  // Tuż po wczytaniu kursor stoi jeszcze na początku (pozycja wraca z workera, render
+  // dochodzi partiami), więc widok przewijamy dopiero, gdy takt jest narysowany.
+  const scrollToLinkedBarRef = useRef(null)
+  scrollToLinkedBarRef.current = (bar, tries = 0) => {
+    setTimeout(() => {
+      const at = apiRef.current
+      if (!at || playingRef.current || currentBarRef.current !== bar) return
+      const drawn = (at.boundsLookup ?? at.renderer?.boundsLookup)?.findMasterBarByIndex?.(bar - 1)
+      if (drawn) { try { at.scrollToCursor?.() } catch {} }
+      else if (tries < 12) scrollToLinkedBarRef.current?.(bar, tries + 1)
+    }, 400)
+  }
+  const appliedPresetRef = useRef(null)
+  useEffect(() => {
+    if (!preset || !ready || appliedPresetRef.current === preset.key) return
+    if (preset.songId !== songId || loadedSongRef.current !== songId) return
+    appliedPresetRef.current = preset.key
+    cancelCountIn()
+    if (preset.bpm) applyBpm(preset.bpm, false)
+    // Takt spoza utworu (stary link, inna wersja tabu) — otwieramy normalnie
+    const bars = barPositionsRef.current.length
+    const from = preset.from <= bars ? preset.from : null
+    const target = from ?? (preset.bar <= bars ? preset.bar : null)
+    if (!target) return
+    if (!midiLoadedRef.current) pendingBarRef.current = target
+    if (from) {
+      const to = Math.max(from, Math.min(preset.to, bars))
+      setLoopRange(from, to)
+      applyLoopRange(from, to)
+      setLoopOn(true)
+      loopOnRef.current = true
+      selectAnchorRef.current = from
+    }
+    seekToBar(target)
+    if (midiLoadedRef.current) scrollToLinkedBarRef.current(target)
+  }, [preset, ready, songId]) // eslint-disable-line react-hooks/exhaustive-deps
+  const appliedDuetRef = useRef(null)
+  useEffect(() => {
+    if (!preset?.duet || preset.songId !== songId || appliedDuetRef.current === preset.key) return
+    if (!peerTakes.some(t => t.uid === preset.duet)) return
+    appliedDuetRef.current = preset.key
+    setDuetUid(preset.duet)
+  }, [preset, peerTakes, songId])
+
   // ─────────────────────────────────────────────────────────────────────────
   const progress = endTime > 0 ? (currentTime / endTime) * 100 : 0
   const isOriginalBpm = bpm === originalBpmRef.current
@@ -2353,20 +2455,23 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     {totalBars > 0 && (
       <div className={`at-bottom-bar ${ready ? '' : 'at-bottom-bar--loading'}`}>
 
+        {/* Rząd 1: granie i dźwięk, rząd 2: tempo, pętla, REC, „Więcej” */}
+        <div className="at-bb-row">
+
         {/* Transport — play, stop, głośność, metronom */}
         <div className="at-transport at-bb-group">
           <button
             className={`at-btn ${playing ? 'at-btn-pause' : 'at-btn-play'} ${countingIn ? 'at-btn--countin' : ''}`}
             onClick={requestPlayPause}
             disabled={!ready}
-            title={countingIn ? 'Odliczanie… (klik = anuluj)' : playing ? 'Pause' : 'Play'}
+            title={countingIn ? 'Odliczanie… (klik = anuluj)' : playing ? 'Pauza (Spacja)' : 'Graj (Spacja)'}
           >{playing ? <IconPause /> : <IconPlay />}</button>
 
           <button
             className="at-btn"
             onClick={() => { cancelCountIn(); apiRef.current?.stop() }}
             disabled={!ready}
-            title="Stop"
+            title="Stop (S)"
           ><IconStop /></button>
 
           <label className="at-control-label" title="Głośność ścieżek, do 200% (↑/↓)">
@@ -2381,48 +2486,12 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
               disabled={!ready}
               title={metronomeOn ? 'Metronom ON — klika w trakcie odtwarzania (M)' : 'Metronom OFF (M)'}
             ><IconDrum /></button>
-            {metronomeOn && (
-              <label className="at-control-label at-metro-vol-label">
-                <span className="at-metro-vol-value">{Math.round(metronomeVolume * 100)}%</span>
-                <input
-                  className="at-metro-vol"
-                  type="range" min="0" max={METRO_VOLUME_MAX} step="0.05"
-                  value={metronomeVolume} onChange={handleMetronomeVolume}
-                />
-              </label>
-            )}
           </div>
 
-          <div className="at-autotake-group">
-            <button
-              className={`at-track-solo at-autotake-btn ${autoTakeOn ? 'at-track-solo--on' : ''} ${autoTakeOn && autoTakeRecording ? 'is-recording' : ''}`}
-              onClick={toggleAutoTake}
-              title={autoTakeOn
-                ? `AUTO-REC ON${autoTakeRecording ? ' — nagrywa' : ''} — każde Play nagrywa take wideo do dziennika; klik = wyłącz kamerę (K)`
-                : 'AUTO-REC — automatycznie nagrywaj wideo (kamera + dźwięk z wtyczki) do dziennika przy każdym Play (K)'}
-            ><span className="at-autotake-dot" />REC</button>
-            {autoTakeOn && autoTakePanelHidden && (
-              <button className="at-track-solo at-autotake-show" onClick={toggleAutoTakePanel}
-                title="Pokaż okienko AUTO-REC (O)"><IconEye /></button>
-            )}
-          </div>
-
-          {canEdit && (
+          {/* Co słychać: solo / podkład (tylko przy kilku ścieżkach) i backing z YT */}
+          {(tracks.length > 1 || backingYt) && (
             <div className="at-track-mix">
-              <button
-                className={`at-track-solo ${editor.editing ? 'at-track-solo--on' : ''}`}
-                onClick={toggleEdit}
-                disabled={!ready}
-                title={editor.editing
-                  ? 'Zakończ edycję tabu (E / Esc) — niezapisane zmiany trzeba zapisać albo odrzucić'
-                  : 'Edytuj tab: klik w nutę, cyfry wpisują próg, strzałki przesuwają (E)'}
-              >EDYCJA</button>
-            </div>
-          )}
-
-          {/* Solo / podkład — tylko gdy plik ma więcej niż jedną ścieżkę */}
-          {tracks.length > 1 && (
-            <div className="at-track-mix">
+              {tracks.length > 1 && (<>
               <button
                 className={`at-track-solo ${soloTrack && selectedTrackIndex != null ? 'at-track-solo--on' : ''}`}
                 onClick={toggleSolo}
@@ -2444,6 +2513,21 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
                     ? 'Wyłącz podkład — słychać wszystkie ścieżki (B)'
                     : 'Podkład — wycisz wybraną ścieżkę, gra reszta zespołu; działa też z metronomem (B)'}
               >PODKŁAD</button>
+              </>)}
+
+              {backingYt && (
+                <button
+                  className={`at-track-solo ${backingYt.on ? 'at-track-solo--on' : ''}`}
+                  onClick={backingYt.toggle}
+                  title={backingYt.error
+                    ? `Backing YT: ${backingYt.error}`
+                    : backingYt.loading
+                      ? 'Pobieram audio filmu…'
+                      : backingYt.on
+                        ? 'Wyłącz backing z YouTube — wraca syntezator (Y)'
+                        : 'Backing z YouTube zamiast syntezatora; pętle, BPM i metronom działają jak zwykle (Y)'}
+                >BACKING YT{backingYt.error ? ' !' : backingYt.loading ? '…' : ''}</button>
+              )}
             </div>
           )}
         </div>
@@ -2458,20 +2542,11 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
                 ? 'Wyłącz duet — nagranie kolegi przestaje grać (D)'
                 : 'Duet — pod tabem gra nagranie kolegi z tego utworu, idzie za kursorem jak podkład; take z AUTO-REC zapamięta, z czym był (D)'}
             >DUET</button>
-            {duetUid && (
-              <>
-                <select className="at-duet-select" value={duetUid} onChange={e => setDuetUid(e.target.value)}
-                  title="Które nagranie kolegi gra pod tabem">
-                  {peerTakes.map(t => <option key={t.uid} value={t.uid}>{takeLabel(t)}</option>)}
-                </select>
-                <input type="range" className="at-duet-vol" min="0" max="2" step="0.05" value={duetVolume}
-                  onChange={e => setDuetVolume(Number(e.target.value))}
-                  title={`Głośność kolegi ${Math.round(duetVolume * 100)}% (dźwięk tylko w zakresie, który zagrał)`} />
-              </>
-            )}
           </div>
         )}
+        </div>
 
+        <div className="at-bb-row">
         {/* BPM */}
         <div className="at-bpm-panel at-bb-group">
           <span className="at-bpm-panel-label">BPM</span>
@@ -2487,20 +2562,13 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           {ready && !isOriginalBpm && (
             <button className="at-bpm-reset" onClick={resetBpm} title={`Reset do ${originalBpmRef.current} BPM`}><IconReset /></button>
           )}
-          <input
-            className="at-bpm-panel-slider" type="range" min={BPM_MIN} max={BPM_MAX} step="1"
-            value={bpm ?? originalBpmRef.current ?? 120} onChange={handleBpmSlider}
-            title="Suwak tempa"
-          />
         </div>
 
         {/* Pętla */}
         {totalBars > 0 && (
           <div className="at-loop-row at-bb-group">
-            <span className="at-loop-label">Pętla:</span>
-
             <div className="at-loop-range-inputs">
-              <span className="at-loop-range-hint">takt</span>
+              <span className="at-loop-range-hint">t.</span>
               <input
                 className="at-loop-bar-input"
                 type="number"
@@ -2529,7 +2597,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
               className={`at-loop-toggle ${loopOn ? 'at-loop-toggle--on' : ''}`}
               onClick={toggleLoop}
               disabled={!loopValid}
-              title={loopOn ? 'Wyłącz pętlę' : `Zapętl takty ${loopStart}–${loopEnd}`}
+              title={loopOn ? 'Wyłącz pętlę (L)' : `Zapętl takty ${loopStart}–${loopEnd} (L)`}
             >
               <IconLoop />
             </button>
@@ -2548,31 +2616,90 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
                 ? 'Odliczanie włączone — jeden takt metronomu przed każdym startem (C)'
                 : 'Włącz krótkie odliczanie (jeden takt metronomu) przed startem odtwarzania (C)'}
             >1·2·3·4</button>
-
-            <button
-              className="at-loop-clear"
-              onClick={clearLoop}
-              title="Wyczyść pętlę"
-            ><IconClose /></button>
-
-            {user && (
-              <button
-                className={`at-loop-bookmarks ${showSavedLoops ? 'at-loop-bookmarks--open' : ''}`}
-                onClick={() => { setNoteBar(null); setShowSavedLoops(prev => !prev) }}
-                title="Zapisane pętle"
-              ><IconBookmark />{savedLoops.length > 0 && <span className="at-loop-bookmarks-count">{savedLoops.length}</span>}</button>
-            )}
-            {user && (
-              <button
-                className={`at-loop-bookmarks ${noteBar != null ? 'at-loop-bookmarks--open' : ''}`}
-                onClick={() => (noteBar != null ? setNoteBar(null) : openNoteEditor())}
-                title="Notatka do bieżącego taktu (N) — klik w notatkę na tabie też ją edytuje"
-              ><IconEdit />{Object.keys(barNotes).length > 0 && <span className="at-loop-bookmarks-count">{Object.keys(barNotes).length}</span>}</button>
-            )}
           </div>
         )}
 
+        <div className="at-bb-group">
+          <div className="at-autotake-group">
+            <button
+              className={`at-track-solo at-autotake-btn ${autoTakeOn ? 'at-track-solo--on' : ''} ${autoTakeOn && autoTakeRecording ? 'is-recording' : ''}`}
+              onClick={toggleAutoTake}
+              title={autoTakeOn
+                ? `AUTO-REC ON${autoTakeRecording ? ' — nagrywa' : ''} — każde Play nagrywa take wideo do dziennika; klik = wyłącz kamerę (K)`
+                : 'AUTO-REC — automatycznie nagrywaj wideo (kamera + dźwięk z wtyczki) do dziennika przy każdym Play (K)'}
+            ><span className="at-autotake-dot" />REC</button>
+          </div>
+        </div>
+
+        <PlayerMoreMenu
+          open={showMore}
+          onOpenChange={setShowMore}
+          dot={autoTakeOn && autoTakePanelHidden}
+          groups={[
+            { title: 'Fragment', items: [
+              user && { label: 'Zapisane pętle', on: showSavedLoops, badge: savedLoops.length,
+                onClick: () => { setNoteBar(null); setShowSavedLoops(prev => !prev) } },
+              user && { label: 'Notatka do taktu', keys: 'N', on: noteBar != null, badge: Object.keys(barNotes).length,
+                title: 'Notatka do bieżącego taktu — klik w notatkę na tabie też ją edytuje',
+                onClick: () => (noteBar != null ? setNoteBar(null) : openNoteEditor()) },
+              { label: 'Wyczyść pętlę', keys: 'X', onClick: clearLoop },
+              coopOn && onChallenge && {
+                label: loopOn ? `Rzuć wyzwanie: ${barsLabel(loopStart, loopEnd)}` : 'Rzuć wyzwanie',
+                disabled: !loopOn,
+                title: loopOn ? 'Wyzwanie dla obu: ten fragment w obecnym tempie' : 'Najpierw zapętl fragment, który ma być wyzwaniem',
+                onClick: () => onChallenge({ from: loopStart, to: loopEnd, bpm: Math.round(bpm) }) },
+            ] },
+            { title: 'Tab', items: [
+              canEdit && { label: 'Edytuj tab', keys: 'E', on: editor.editing, disabled: !ready,
+                title: 'Klik w nutę, cyfry wpisują próg, strzałki przesuwają', onClick: toggleEdit },
+              { label: 'Riffy', disabled: !ready, title: 'Powtórzenia i warianty', onClick: () => setShowRiffs(true) },
+              { label: 'Skróty klawiszowe', keys: '?', onClick: () => setShowShortcuts(true) },
+            ] },
+            { title: 'Nagrywanie', items: [
+              { label: autoTakePanelHidden ? 'Pokaż okienko REC' : 'Schowaj okienko REC', keys: 'O', disabled: !autoTakeOn,
+                title: autoTakeOn ? 'Nagrywanie działa dalej' : 'Najpierw włącz REC (K)', onClick: toggleAutoTakePanel },
+            ] },
+            ...(moreItems?.length ? [{ title: 'Utwór', items: moreItems }] : []),
+          ]}
+        >
+          <label className="at-more-control">
+            <span>Tempo</span>
+            <input type="range" min={BPM_MIN} max={BPM_MAX} step="1"
+              value={bpm ?? originalBpmRef.current ?? 120} onChange={handleBpmSlider} title="Tempo (−/+)" />
+            <output>{bpm != null ? Math.round(bpm) : '–'}</output>
+          </label>
+          <label className="at-more-control">
+            <span>Metronom</span>
+            <input type="range" min="0" max={METRO_VOLUME_MAX} step="0.05"
+              value={metronomeVolume} onChange={handleMetronomeVolume} title="Głośność metronomu" />
+            <output>{Math.round(metronomeVolume * 100)}%</output>
+          </label>
+          {peerTakes.length > 0 && (
+            <label className="at-more-control">
+              <span>Duet z</span>
+              <select value={duetUid || ''} onChange={e => setDuetUid(e.target.value || null)}
+                title="Które nagranie kolegi gra pod tabem">
+                <option value="">— wyłączony —</option>
+                {peerTakes.map(t => <option key={t.uid} value={t.uid}>{takeLabel(t)}</option>)}
+              </select>
+            </label>
+          )}
+          {duetUid && (
+            <label className="at-more-control">
+              <span>Głośność kolegi</span>
+              <input type="range" min="0" max="2" step="0.05" value={duetVolume}
+                onChange={e => setDuetVolume(Number(e.target.value))} title="Dźwięk tylko w zakresie, który zagrał" />
+              <output>{Math.round(duetVolume * 100)}%</output>
+            </label>
+          )}
+        </PlayerMoreMenu>
+        </div>
       </div>
+    )}
+
+    {preset?.ch && preset.songId === songId && user && (
+      <ChallengeStrip uid={preset.ch} songId={songId} recOn={autoTakeOn} recording={autoTakeRecording}
+        onRecOn={() => { if (!autoTakeOnRef.current) toggleAutoTake() }} />
     )}
 
     <div className="at-wrap">
@@ -2693,7 +2820,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
         {loading && !error && (
           <div className="at-overlay">
             <div className="at-spinner" />
-            <span>Loading tablature…</span>
+            <span>Wczytuję tab…</span>
           </div>
         )}
         {error && <div className="at-overlay at-error"><span><IconWarning /> {error}</span></div>}

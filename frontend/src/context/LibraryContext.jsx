@@ -51,6 +51,11 @@ export function LibraryProvider({ children }) {
     setCount(c => c + 1)
   }
 
+  const removeSong = (id) => {
+    setSongs(prev => prev.filter(s => s.id !== id))
+    setCount(c => Math.max(0, c - 1))
+  }
+
   // Otwarcie utworu w playerze — przy sortowaniu „ostatnio grane” przesuwamy
   // go na górę od razu, bez refetchu (backend już ma nowe last_opened_at)
   const touchSong = useCallback((id) => {
@@ -66,7 +71,7 @@ export function LibraryProvider({ children }) {
     <LibraryContext.Provider value={{
       songs, count, next, loading,
       search, setSearch, ordering, setOrdering,
-      loadMore, prependSong, touchSong,
+      loadMore, prependSong, removeSong, touchSong,
       showUpload, setShowUpload,
     }}>
       {children}

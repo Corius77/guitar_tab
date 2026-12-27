@@ -17,8 +17,8 @@ from django.utils.dateparse import parse_datetime
 
 from . import snapshots
 from .models import (
-    Challenge, ChallengeResult, CoopState, OutboxEvent, PeerDaySummary, PeerFile, PeerSongProgress, PeerTake,
-    PushedSnapshot, TakeComment,
+    Challenge, ChallengeResult, CoopNews, CoopState, OutboxEvent, PeerDaySummary, PeerFile, PeerSongProgress, PeerTake,
+    PushedSnapshot, SharedTake, TakeComment,
 )
 from .transport import RelayClient, RelayError, RelayGone, sha256_file
 
@@ -183,6 +183,15 @@ def _forget_files(*pfs):
         pf.delete()
 
 
+def _news(kind, ref, peer, data):
+    """Nowość na listę. Powtórka tego samego zdarzenia nic nie zmienia (przeczytane zostaje przeczytane)."""
+    CoopNews.objects.get_or_create(kind=kind, ref=ref, peer=peer, defaults={'data': data})
+
+
+def _frag(o):
+    return {'song_title': o.song_title, 'measure_start': o.measure_start, 'measure_end': o.measure_end}
+
+
 TAKE_FIELDS = ['song_sha', 'song_title', 'song_artist', 'title', 'measure_start', 'measure_end', 'loop', 'bpm',
                'track_index', 'tab_mix', 'tab_timeline', 'media_started_at', 'audio_started_at',
                'duration_seconds', 'note', 'duet_with']
@@ -200,12 +209,15 @@ def _apply_take_share(peer, data, files):
     take.video, take.audio, take.thumb = files.get('video'), files.get('audio'), files.get('thumb')
     take.save()
     _forget_files(*[pf for pf in old if pf and pf not in (take.video, take.audio, take.thumb)])
+    _news(CoopNews.TAKE, take.uid, peer, {**_frag(take), 'bpm': take.bpm, 'title': take.title,
+                                          'duet': bool(take.duet_with)})
 
 
 def _apply_take_unshare(peer, data, files):
     take = PeerTake.objects.filter(uid=data.get('uid'), peer=peer).first()
     if take:
         _forget_files(take.video, take.audio, take.thumb)
+        CoopNews.objects.filter(kind=CoopNews.TAKE, ref=take.uid, peer=peer).delete()
         take.delete()
 
 
@@ -213,22 +225,33 @@ def _apply_comment(peer, data, files):
     TakeComment.objects.update_or_create(uid=data['uid'], defaults={
         'take_uid': data['take_uid'], 'author': peer, 'text': data.get('text', '')[:2000],
         't_seconds': data.get('t'), 'created_at': _dt(data.get('created_at')) or timezone.now()})
+    share = SharedTake.objects.select_related('take__song').filter(uid=data['take_uid']).first()
+    pt = None if share else PeerTake.objects.filter(uid=data['take_uid']).first()
+    title = (share.take.song.title if share and share.take.song else pt.song_title if pt else '')
+    _news(CoopNews.COMMENT, data['uid'], peer, {
+        'take_uid': data['take_uid'], 'song_title': title, 'mine': bool(share),
+        'text': data.get('text', '')[:200], 't': data.get('t')})
 
 
 def _apply_comment_delete(peer, data, files):
     TakeComment.objects.filter(uid=data.get('uid'), author=peer).delete()
+    CoopNews.objects.filter(kind=CoopNews.COMMENT, ref=data.get('uid') or '', peer=peer).delete()
 
 
 def _apply_challenge(peer, data, files):
     obj = Challenge.objects.filter(uid=data['uid']).first()
     if obj and obj.author != peer:
         return   # cudze wyzwanie może zmieniać tylko autor
-    Challenge.objects.update_or_create(uid=data['uid'], defaults={
+    ch, _ = Challenge.objects.update_or_create(uid=data['uid'], defaults={
         'author': peer, 'song_sha': data['song_sha'], 'song_title': data.get('song_title', ''),
         'song_artist': data.get('song_artist', ''), 'measure_start': data['measure_start'],
         'measure_end': data['measure_end'], 'target_bpm': data['target_bpm'],
         'due': data.get('due') or None, 'note': data.get('note', '')[:300], 'closed': bool(data.get('closed')),
         'created_at': _dt(data.get('created_at')) or timezone.now()})
+    if ch.closed:   # zamknięcie to nie nowość, a nieprzeczytane zaproszenie traci sens
+        CoopNews.objects.filter(kind=CoopNews.CHALLENGE, ref=ch.uid, seen_at=None).update(seen_at=timezone.now())
+    else:
+        _news(CoopNews.CHALLENGE, ch.uid, peer, {**_frag(ch), 'bpm': ch.target_bpm, 'note': ch.note})
 
 
 def _apply_challenge_result(peer, data, files):
@@ -237,6 +260,12 @@ def _apply_challenge_result(peer, data, files):
         return
     ChallengeResult.objects.update_or_create(challenge=ch, player=peer, defaults={
         'bpm': data['bpm'], 'take_uid': data.get('take_uid', ''), 'done_at': _dt(data.get('done_at')) or timezone.now()})
+    news = {**_frag(ch), 'bpm': data['bpm'], 'target_bpm': ch.target_bpm}
+    old = CoopNews.objects.filter(kind=CoopNews.RESULT, ref=ch.uid, peer=peer).first()
+    if old and old.data.get('bpm') != data['bpm']:   # poprawił wynik → znów nowość
+        CoopNews.objects.filter(pk=old.pk).update(data=news, seen_at=None, created_at=timezone.now())
+    elif not old:
+        _news(CoopNews.RESULT, ch.uid, peer, news)
 
 
 HANDLERS = {

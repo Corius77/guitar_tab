@@ -101,3 +101,16 @@
 .coop-duet-export { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; }
 .coop-duet-export a { color: var(--text-2); }
 .coop-duet-export a:hover { color: var(--text); }
+
+/* nowości */
+.coop-news-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.coop-news { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.coop-news-item { display: flex; align-items: center; gap: 14px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); text-decoration: none; color: var(--text); }
+a.coop-news-item:hover { background: var(--surface-3); }
+.coop-news-item--new { border-left: 3px solid var(--accent); }
+.coop-news-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.coop-news-lead { font-size: 14px; }
+.coop-news-body { font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coop-steps { color: var(--text-2); font-size: 14px; line-height: 1.7; margin: 8px 0 0; padding-left: 20px; }
+.coop-found { animation: coop-found 1.8s ease-out; }
+@keyframes coop-found { 0%, 40% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }

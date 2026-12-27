@@ -5,7 +5,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 200;
+  z-index: 2000;  /* nad dolnym paskiem playera (900) */
 }
 
 .modal {

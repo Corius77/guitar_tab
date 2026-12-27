@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import CoopState, OutboxEvent, PeerDaySummary, PeerFile, PeerSongProgress, PushedSnapshot
+from .models import CoopNews, CoopState, OutboxEvent, PeerDaySummary, PeerFile, PeerSongProgress, PushedSnapshot
 
 
 @admin.register(OutboxEvent)
@@ -15,4 +15,4 @@ class PeerFileAdmin(admin.ModelAdmin):
     list_filter = ['status', 'peer']
 
 
-admin.site.register([CoopState, PushedSnapshot, PeerDaySummary, PeerSongProgress])
+admin.site.register([CoopNews, CoopState, PushedSnapshot, PeerDaySummary, PeerSongProgress])
