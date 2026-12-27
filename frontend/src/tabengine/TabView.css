@@ -1,4 +1,5 @@
 /* Własny silnik tabów — kolory apki, ciemna kartka */
+.te-root--view { cursor: default !important; }
 .te-root { position: relative; width: 100%; cursor: pointer; color: var(--text); overflow: hidden; }
 .te-system { position: absolute; left: 0; right: 0; content-visibility: auto; }
 .te-svg { position: relative; display: block; overflow: visible; font-family: var(--font-sans); }
@@ -56,3 +57,14 @@
   background: #3a2c17; border: none; border-left: 2px solid var(--accent); border-radius: 3px;
 }
 .te-note:hover { background: #4a3920; }
+
+/* pięciolinia (ścieżki bez strun) */
+.te-head { fill: var(--text); }
+.te-head--hollow { fill: none; stroke: var(--text); stroke-width: 1.6; }
+.te-acc { font: 15px 'Segoe UI Symbol', 'Noto Music', sans-serif; fill: var(--text-2); text-anchor: middle; }
+.te-clef { font: 34px 'Segoe UI Symbol', 'Noto Music', sans-serif; fill: var(--text-2); }
+
+/* edycja: margines przewijania omija dolny pasek playera */
+.te-edit-col, .te-edit-note { position: absolute; pointer-events: none; }
+.te-edit-col { width: 24px; background: #6f93b026; border: solid #6f93b080; border-width: 0 1px; scroll-margin: 90px 0 200px; }
+.te-edit-note { width: 26px; height: 20px; border: 2px solid var(--blue); border-radius: 5px; box-shadow: 0 0 0 2px #6f93b030; z-index: 1; }

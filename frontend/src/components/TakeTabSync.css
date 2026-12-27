@@ -22,3 +22,8 @@
 .tts-score .at-cursor-bar { background: rgba(217, 72, 59, 0.15); }
 .tts-score .at-cursor-beat { background: rgba(217, 72, 59, 0.8); width: 3px; }
 .tts-score .at-highlight * { fill: #d9483b; stroke: #d9483b; }
+
+/* własny silnik: alphaTab zostaje (gra), tylko niewidoczny — z normalną szerokością, jak w playerze */
+.tts-score--own { background: #15110c; padding: 4px 8px 0; }
+.tts-score--own .tts-alphatab { position: absolute; left: 0; right: 0; top: 0; height: 0; overflow: hidden; visibility: hidden; }
+.tts-score--own .tts-loading { background: #15110ce6; color: var(--text-2); z-index: 3; }

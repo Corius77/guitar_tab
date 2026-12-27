@@ -18,10 +18,11 @@ import { usePlayer } from '../context/PlayerContext'
 import { createBackingAudio } from '../utils/backingAudio'
 import { makeTakeMapper, takeLabel } from '../utils/duetAudio'
 import { barsLabel } from '../utils/playerLink'
-import { useTabEditor } from '../hooks/useTabEditor'
+import { canEditStaff, useTabEditor } from '../hooks/useTabEditor'
 import TabEditPanel from './TabEditPanel'
 import TabView from '../tabengine/TabView'
 import { canRender } from '../tabengine/layout'
+import { toggleOwnEngine, useOwnEngine } from '../tabengine/useOwnEngine'
 import { startSession, endSession, getSavedLoops, createSavedLoop, deleteSavedLoop, getBarNotes, saveBarNote } from '../api/practice'
 
 const BPM_MIN = 20
@@ -391,16 +392,10 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     return orderRef.current.list
   }
   // Własny silnik tabów (eksperyment, G): rysuje zamiast alphaTaba, który dalej wczytuje plik i gra.
-  // engineRef = null, gdy widać alphaTab (też w trybie edycji, który pracuje na jego układzie).
-  const [ownEngine, setOwnEngine] = useState(() => localStorage.getItem('guitarTab.tabEngine') === 'own')
+  // engineRef = null, gdy widać alphaTab.
+  const ownEngine = useOwnEngine()
   const [engineScore, setEngineScore] = useState(null)
   const engineRef = useRef(null)
-  const toggleOwnEngine = () => setOwnEngine(prev => {
-    localStorage.setItem('guitarTab.tabEngine', prev ? 'alphatab' : 'own')
-    return !prev
-  })
-  const toggleOwnEngineRef = useRef(null)
-  toggleOwnEngineRef.current = toggleOwnEngine
   const scrollToCursorRef = useRef(null)
   scrollToCursorRef.current = () => {
     if (engineRef.current) { engineRef.current.scrollToCursor(); return }
@@ -631,7 +626,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   // editReloadRef i nie resetuje pętli, tempa ani wyboru ścieżki.
   const editReloadRef = useRef(false)
   const editor = useTabEditor({
-    apiRef, scoreRef, containerRef, songId,
+    engineRef, apiRef, scoreRef, containerRef, songId,
     reload: (score) => {
       const at = apiRef.current
       if (!at) return
@@ -1276,7 +1271,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           // Klik w karteczkę notatki to edycja, nie seek/drag
           if (oe?.target?.closest?.(`.${BAR_NOTE_CLASS}`)) return
           // Tryb edycji tabu: klik zaznacza nutę, bez seeka i pętli
-          if (editorRef.current?.handleBeatDown(beat, oe)) return
+          if (editorRef.current?.handleBeatDown(beat, oe, e.string)) return
           endDrag()
           dragRef.current = {
             bar: beat.voice.bar.index + 1, beat, moved: false,
@@ -1525,7 +1520,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
         // ── Menu „Więcej” ────────────────────────────────────────────
         case 'g':
         case 'G':
-          toggleOwnEngineRef.current()
+          toggleOwnEngine()
           break
 
         case 'w':
@@ -1988,6 +1983,8 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   // Wejście/wyjście z trybu edycji (przycisk EDYCJA, skrót E)
   const toggleEdit = () => {
     if (!canEdit) return
+    const track = scoreRef.current?.tracks[selectedTrackIndexRef.current ?? 0]
+    if (!editorRef.current.editing && !canEditStaff(track?.staves[0])) return
     if (editorRef.current.editing) editorRef.current.stop()
     else {
       cancelCountInRef.current?.()
@@ -2264,7 +2261,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     if (!engineScore) return null
     return selectedTrackIndex == null ? engineScore.tracks : [engineScore.tracks[selectedTrackIndex]].filter(Boolean)
   }, [engineScore, selectedTrackIndex])
-  const engineOn = ownEngine && ready && !editor.editing && canRender(engineTracks)
+  const engineOn = ownEngine && ready && canRender(engineTracks)
   // Ukryty alphaTab nie może przewijać widoku za swoim (niewidocznym) kursorem
   useEffect(() => {
     const at = apiRef.current
@@ -2273,6 +2270,8 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     at.customScrollHandler = engineOn
       ? { forceScrollTo: none, onBeatCursorUpdating: none, [Symbol.dispose]: none } : undefined
   }, [engineOn, engineScore])
+  // Przełączenie widoku w trakcie edycji: zaznaczenie musi się pojawić w drugim silniku
+  useEffect(() => { editorRef.current?.repaint() }, [engineOn])
   // Ta sama reguła co w repaintBarHeat, tylko jako dane
   const engineHeat = useMemo(() => {
     if (!engineOn || !barHeatOn) return null
@@ -2286,10 +2285,11 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   }, [engineOn, barHeatOn, stats, liveBarsTick, heatPeer, peerHeats]) // eslint-disable-line react-hooks/exhaustive-deps
   const wholeSongRange = loopStart === 1 && loopEnd === totalBars
   // Te same zdarzenia, które śle alphaTab — klik, drag i Shift+klik obsługuje jeden kod
-  const sendEnginePointer = (type, beat, originalEvent) => {
+  const sendEnginePointer = (type, beat, originalEvent, string) => {
     if (type === 'Move' && !dragRef.current) return
     const ev = new CustomEvent(`alphaTab.beatMouse${type}`, { detail: beat })
     ev.originalEvent = originalEvent
+    ev.string = string
     containerRef.current?.dispatchEvent(ev)
   }
 
@@ -2720,10 +2720,11 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
                 onClick: () => onChallenge({ from: loopStart, to: loopEnd, bpm: Math.round(bpm) }) },
             ] },
             { title: 'Tab', items: [
-              canEdit && { label: 'Edytuj tab', keys: 'E', on: editor.editing, disabled: !ready,
+              canEdit && { label: 'Edytuj tab', keys: 'E', on: editor.editing,
+                disabled: !ready || !canEditStaff(engineScore?.tracks[selectedTrackIndex ?? 0]?.staves[0]),
                 title: 'Klik w nutę, cyfry wpisują próg, strzałki przesuwają', onClick: toggleEdit },
               { label: 'Nowy wygląd tabu', badge: 'test', keys: 'G', on: ownEngine,
-                title: 'Własny silnik rysowania (eksperyment). Edycja tabu zawsze otwiera stary widok.', onClick: toggleOwnEngine },
+                title: 'Własny silnik rysowania (eksperyment) — też w dzienniku i nagraniach kolegi', onClick: toggleOwnEngine },
               { label: 'Riffy', disabled: !ready, title: 'Powtórzenia i warianty', onClick: () => setShowRiffs(true) },
               { label: 'Skróty klawiszowe', keys: '?', onClick: () => setShowShortcuts(true) },
             ] },
@@ -2908,6 +2909,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
             getOrder={getOrder}
             getPosition={() => ({ tick: apiRef.current?.tickPosition ?? 0, playing: playingRef.current, tempo: modifiedTempoRef.current })}
             onPointer={sendEnginePointer}
+            edit={editor.editing ? editor.cursor : null}
           />
         )}
         <div ref={containerRef} className={`at-surface ${loading ? 'is-loading' : ''}`} />

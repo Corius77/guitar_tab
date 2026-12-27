@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { tabStateAt, isContinuous } from '../utils/takeTimeline'
+import TabView from '../tabengine/TabView'
+import { useOwnEngine } from '../tabengine/useOwnEngine'
+import { playOrder } from '../utils/barTimeline'
 import './TakeTabSync.css'
 
 // Tab pod nagraniem w dzienniku: renderuje nagrany fragment, kursor idzie za wideo
@@ -28,6 +31,28 @@ export default function TakeTabSync({ take, video }) {
   const apiRef = useRef(null)
   const readyRef = useRef(false)
   const tempoRef = useRef(120)
+  // Własny silnik (ten sam przełącznik co w playerze): alphaTab wtedy tylko wczytuje plik i gra
+  const ownEngine = useOwnEngine()
+  const engineRef = useRef(null)
+  const [score, setScore] = useState(null)
+  const tracks = useMemo(() => {
+    if (!score) return null
+    return score.tracks[take.track_index] ? [score.tracks[take.track_index]] : score.tracks
+  }, [score, take.track_index])
+  const own = ownEngine && !!score
+  const orderRef = useRef({ cache: null, score: null, list: [] })
+  const getOrder = () => {
+    const cache = apiRef.current?.tickCache ?? null
+    if (orderRef.current.cache !== cache || orderRef.current.score !== score) {
+      const plain = score.masterBars.map(mb => ({ start: mb.start, end: mb.start + mb.calculateDuration() }))
+      orderRef.current = { cache, score, list: playOrder(cache, score, plain) }
+    }
+    return orderRef.current.list
+  }
+  const tickNow = () => {
+    const s = video && points?.length && t0 != null ? tabStateAt(points, t0 + video.currentTime * 1000) : null
+    return s?.tick ?? points?.[0]?.[1] ?? 0
+  }
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [synthOn, setSynthOn] = useState(() => store.get(SYNTH_ON_KEY) === 'true')
@@ -67,6 +92,7 @@ export default function TakeTabSync({ take, video }) {
         at.scoreLoaded.on((score) => {
           if (destroyed) return
           tempoRef.current = score.tempo || 120
+          setScore(score)
           const idx = take.track_index
           if (idx != null && score.tracks[idx]) at.renderTracks([score.tracks[idx]])
         })
@@ -103,6 +129,7 @@ export default function TakeTabSync({ take, video }) {
     const ticksPerMs = (speed) => (tempoRef.current * QUARTER_TICKS / 60000) * (speed || 1)
 
     const seekTab = (tick) => {
+      engineRef.current?.setPosition(tick, false, tempoRef.current)
       const at = apiRef.current
       if (!at || !readyRef.current) return
       try { at.tickPosition = Math.max(0, Math.round(tick)) } catch { /* player jeszcze nie gotowy */ }
@@ -127,6 +154,7 @@ export default function TakeTabSync({ take, video }) {
       raf = requestAnimationFrame(frame)
       const s = stateNow()
       if (!s) return
+      engineRef.current?.setPosition(s.tick, false, tempoRef.current, true)
       // Skok albo pauza w nagraniu → twardy resync
       const jumped = lastSeg >= 0 && s.segment !== lastSeg && !isContinuous(points, lastSeg, s.segment)
       lastSeg = s.segment
@@ -135,7 +163,7 @@ export default function TakeTabSync({ take, video }) {
           lastCheck = now
           syncSynth(s, jumped)
         }
-      } else if (now - lastCursor > CURSOR_FPS_MS) {
+      } else if (!engineRef.current && now - lastCursor > CURSOR_FPS_MS) {
         lastCursor = now
         seekTab(s.tick)
       }
@@ -216,10 +244,23 @@ export default function TakeTabSync({ take, video }) {
           <span className="tts-muted">brak czasu startu nagrania — kursor nie pójdzie za wideo</span>
         )}
       </div>
-      <div className="tts-score">
+      <div className={`tts-score ${own ? 'tts-score--own' : ''}`}>
         {loading && !error && <div className="tts-loading"><div className="spinner" /> wczytuję tab…</div>}
         {error && <div className="tts-error">{error}</div>}
-        <div ref={containerRef} />
+        {own && (
+          <TabView
+            ref={engineRef}
+            score={score}
+            tracks={tracks}
+            from={take.measure_start ?? undefined}
+            to={take.measure_start != null ? take.measure_end ?? take.measure_start : undefined}
+            getOrder={getOrder}
+            getPosition={() => ({ tick: tickNow(), playing: false, tempo: tempoRef.current })}
+            scroller=".tts-score"
+            scrollMargin={8}
+          />
+        )}
+        <div ref={containerRef} className="tts-alphatab" />
       </div>
     </div>
   )

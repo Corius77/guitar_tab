@@ -7,13 +7,16 @@ import { saveTabFile } from '../api/songs'
 const DIGIT_WINDOW_MS = 800   // druga cyfra w tym czasie = próg dwucyfrowy (1, 2 → 12)
 const MAX_UNDO = 200
 
+export const canEditStaff = (staff) => !!staff?.isStringed && !staff.isPercussion
+
 /**
  * apiRef / scoreRef / containerRef — z playera.
  * reload(score) — player podmienia model (renderScore) bez resetu pętli, tempa itd.
  * getStartCursor() — { track, bar } na start edycji (wybrana ścieżka, bieżący takt).
  * onSaved(song) — po zapisie na serwer (nowy URL pliku → player przeładuje tab).
+ * engineRef — własny silnik (utils tabengine), gdy to on rysuje: zaznaczenie maluje sam.
  */
-export function useTabEditor({ apiRef, scoreRef, containerRef, songId, reload, getStartCursor, onSaved }) {
+export function useTabEditor({ engineRef, apiRef, scoreRef, containerRef, songId, reload, getStartCursor, onSaved }) {
   const [editing, setEditing] = useState(false)
   const [cursor, setCursor] = useState(null)
   const [dirty, setDirty] = useState(false)
@@ -61,14 +64,14 @@ export function useTabEditor({ apiRef, scoreRef, containerRef, songId, reload, g
     const at = apiRef.current
     const score = scoreRef.current
     const cur = st.cursor
-    if (!st.editing || !at || !score || !cur) { TE.clearEditCursor(containerRef.current); return }
+    if (engineRef?.current || !st.editing || !at || !score || !cur) { TE.clearEditCursor(containerRef.current); return }
     const beat = TE.beatAt(score, cur)
     const col = TE.paintEditCursor(containerRef.current, at.renderer?.boundsLookup, beat, cur.string)
     if (col && st.scrollNext) {
       st.scrollNext = false
       col.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
     }
-  }, [apiRef, scoreRef, containerRef, st])
+  }, [engineRef, apiRef, scoreRef, containerRef, st])
 
   const setCur = (cur, scroll = true) => {
     st.cursor = cur
@@ -212,12 +215,14 @@ export function useTabEditor({ apiRef, scoreRef, containerRef, songId, reload, g
 
   // ── Mysz ───────────────────────────────────────────────────────────────
   /** Klik na beat w trybie edycji: zaznacz beat + strunę pod kursorem myszy. */
-  const handleBeatDown = (beat, oe) => {
+  const handleBeatDown = (beat, oe, engineString = null) => {
     if (!st.editing || !beat) return false
+    // Klawisze i perkusja nie mają progów — nie ma czego edytować
+    if (!canEditStaff(beat.voice.bar.staff)) { flash('Edytować można tylko ścieżki ze strunami', true); return true }
     const at = apiRef.current
     const el = containerRef.current
-    let string = null
-    if (at && el && oe) {
+    let string = engineString
+    if (string == null && !engineRef?.current && at && el && oe) {
       const rect = el.getBoundingClientRect()
       const lookup = at.renderer?.boundsLookup
       const n = beat.voice.bar.staff.tuning?.length || 6
@@ -337,7 +342,7 @@ export function useTabEditor({ apiRef, scoreRef, containerRef, songId, reload, g
   } : null
 
   return {
-    editing, dirty, saving, message, undoCount, redoCount, barsChanged, info,
+    editing, cursor, dirty, saving, message, undoCount, redoCount, barsChanged, info,
     start, stop, discard, save, repaint, handleBeatDown, handleKey, actions,
   }
 }
