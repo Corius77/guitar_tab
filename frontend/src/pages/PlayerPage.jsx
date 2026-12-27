@@ -9,7 +9,8 @@ import { useAuth } from '../context/AuthContext'
 import { useLibrary } from '../context/LibraryContext'
 import { useFeedback } from '../components/ui/Feedback'
 import { parsePlayerParams } from '../utils/playerLink'
-import { IconPlay, IconVideo, IconPlus, IconEdit, IconClose, IconChevronLeft, IconTrash } from '../components/icons'
+import { IconVideo, IconPlus, IconEdit, IconClose, IconChevronLeft, IconTrash } from '../components/icons'
+import SongMenu from '../components/SongMenu'
 import './PlayerPage.css'
 import '../components/HeatmapModal.css'
 
@@ -381,41 +382,33 @@ export default function PlayerPage() {
         <div className="player-title-area">
           <h1>{song.title}</h1>
           <span className="player-artist">{song.artist}</span>
-          {song.album && (
-            <span className="player-album">
-              {song.album}{song.year ? ` · ${song.year}` : ''}
-            </span>
-          )}
+          <span className="player-album">
+            {[
+              song.album, song.year, song.genre?.name, song.difficulty && DIFF_LABELS[song.difficulty],
+              `${song.play_count.toLocaleString('pl-PL')} odtworzeń`,
+              song.uploaded_by && song.uploaded_by !== user?.username && `od: ${song.uploaded_by}`,
+            ].filter(Boolean).join(' · ')}
+          </span>
         </div>
-        <div className="player-tags">
-          {song.genre && <span className="tag">{song.genre.name}</span>}
-          {song.difficulty && <span className="tag">{DIFF_LABELS[song.difficulty]}</span>}
-          <span className="tag"><IconPlay /> {song.play_count.toLocaleString('pl-PL')} odtworzeń</span>
-          {song.uploaded_by && song.uploaded_by !== user?.username && (
-            <span className="tag tag-uploader">od: {song.uploaded_by}</span>
-          )}
+        <div className="song-actions">
           {song.videos?.length > 0 ? (
-            <button 
-              className={`tag tag-yt ${showYoutube ? 'active' : ''}`}
+            <button className={`song-btn ${showYoutube ? 'on' : ''}`}
               onClick={() => showYoutube ? handleCloseYoutube() : setShowYoutube(true)}
-            >
-              <IconVideo /> YouTube ({song.videos.length})
+              title="Otwórz film z YouTube (V)">
+              <IconVideo /> {song.videos.length > 1 ? `Filmy (${song.videos.length})` : 'Film'}
             </button>
           ) : isOwner && (
-            <button className="tag tag-yt-add" onClick={handleAddYoutube}>
-              <IconPlus /> Dodaj film z YouTube
+            <button className="song-btn" onClick={handleAddYoutube} title="Dodaj film z YouTube">
+              <IconPlus /> Dodaj film
             </button>
           )}
-          {isOwner && song.videos?.length > 0 && (
-            <button className="tag tag-edit" onClick={handleAddYoutube} title="Dodaj kolejny film">
-              <IconPlus />
-            </button>
+          {isOwner && (
+            <SongMenu items={[
+              song.videos?.length > 0 && { label: 'Dodaj kolejny film', Icon: IconPlus, onClick: handleAddYoutube },
+              { label: 'Usuń utwór', Icon: IconTrash, onClick: handleDelete, danger: true, disabled: deleting },
+            ]} />
           )}
         </div>
-        {isOwner && (
-          <button className="tag tag-edit" onClick={handleDelete} disabled={deleting}
-            title="Usuń utwór (zapyta o potwierdzenie)"><IconTrash /></button>
-        )}
       </div>
 
       {song.description && (

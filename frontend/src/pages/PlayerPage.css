@@ -89,54 +89,31 @@
   margin-top: 3px;
 }
 
-/* ── Tags ────────────────────────────────────────────────────── */
-.player-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
+/* ── Akcje utworu (film, ⋯) ──────────────────────────────────── */
+.song-actions { display: flex; align-items: center; gap: 8px; }
+.song-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  height: 36px; padding: 0 14px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text-2); font: 500 13px var(--font-sans); cursor: pointer;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
 }
+.song-btn:hover, .song-btn.on { background: var(--surface-3); border-color: var(--border-2); color: var(--text); }
+.song-btn svg { flex-shrink: 0; }
+.song-btn:not(.song-btn--icon) svg { color: var(--accent); }
+.song-btn--icon { width: 36px; padding: 0; }
 
-.tag-uploader { color: var(--text-2); }
-
-.tag-yt {
-  background: #ff00001a;
-  color: #ff0000;
-  border: 1px solid #ff000040;
-  cursor: pointer;
-  transition: all 0.2s;
+.song-menu { position: relative; }
+.song-menu-panel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; min-width: 190px; padding: 5px;
+  background: var(--surface-2); border: 1px solid var(--border-2); border-radius: 10px; box-shadow: 0 12px 32px #00000080;
 }
-.tag-yt:hover { background: #ff00002b; }
-.tag-yt.active {
-  background: #ff0000;
-  color: white;
-  border-color: #ff0000;
+.song-menu-panel button {
+  display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 10px;
+  background: none; border: 0; border-radius: 6px; color: var(--text); font: 13px var(--font-sans); text-align: left; cursor: pointer;
 }
-
-.tag-yt-add {
-  background: var(--surface-2);
-  border: 1px dashed var(--border-2);
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.tag-yt-add:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-  border-style: solid;
-}
-
-.tag-edit {
-  cursor: pointer;
-  padding: 0 6px;
-  background: transparent;
-  border: 1px solid transparent;
-  opacity: 0.6;
-}
-.tag-edit:hover {
-  opacity: 1;
-  background: var(--surface-2);
-  border-color: var(--border);
-}
+.song-menu-panel button:hover { background: var(--surface-hover); }
+.song-menu-panel .danger { color: #dc7a62; }
 
 .player-yt-modal-backdrop {
   position: fixed;
