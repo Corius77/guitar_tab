@@ -2,12 +2,12 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
-  border: 1px solid var(--border);
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 8px 40px #00000055, 0 0 0 1px #ffffff05, inset 0 0 90px #00000033;
 }
+/* Nasz widok leży wprost na stronie: bez ramki i tła, struny równo z tytułem (14 = PAD_X w layout.js) */
+.at-wrap:has(> .at-score-wrapper--own) { margin: 0 -14px; border-radius: 0; }
+.at-wrap:has(> .at-score-wrapper--own) .at-progress-bar { left: 14px; right: 14px; }
 
 /* ── Buttons ─────────────────────────────────────────────────── */
 .at-btn {
@@ -353,7 +353,7 @@
 /* ── Ślady ćwiczeń — kolor taktów na tabulaturze ─────────────── */
 /* Własny silnik tabów: alphaTab zostaje pod spodem (gra i liczy ticki), tylko niewidoczny.
    Szerokość musi mieć normalną, inaczej wstrzymuje renderowanie. */
-.at-score-wrapper--own { background: #15110c; padding: 6px 12px 0; }
+.at-score-wrapper--own { background: none; padding: 6px 0 0; }
 .at-score-wrapper--own .at-surface { position: absolute; left: 0; right: 0; top: 0; height: 0; overflow: hidden; visibility: hidden; }
 
 /* Warstwa dzieli układ współrzędnych z alphaTabowym .at-cursors (oba są

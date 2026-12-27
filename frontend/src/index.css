@@ -161,3 +161,29 @@ input:focus, select:focus, textarea:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-dim);
 }
+
+/* ── Listy wyboru ──────────────────────────────────────────────
+   Rozwijka w stylu apki zamiast systemowej (Chrome 135+; gdzie indziej zostaje zwykła).
+   Dalej jest to <select>, więc klawiatura i zdarzenia działają bez zmian. */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; min-height: 0; }
+  select::picker-icon {
+    content: ''; flex-shrink: 0; width: 6px; height: 6px; margin: -3px 2px 0 auto;
+    border: solid var(--text-2); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+  }
+  select:open::picker-icon { margin-top: 3px; transform: rotate(225deg); }
+  select:open { border-color: var(--border-2); }
+  ::picker(select) {
+    margin: 6px 0; padding: 5px; max-height: 320px; min-width: anchor-size(width); box-sizing: border-box;
+    background: var(--surface-2); border: 1px solid var(--border-2); border-radius: 10px;
+    box-shadow: 0 12px 32px #00000080; color: var(--text);
+  }
+  select option {
+    display: flex; align-items: center; min-height: 0; padding: 8px 10px; border-radius: 6px;
+    color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; outline: none;
+  }
+  select option:hover, select option:focus-visible { background: var(--surface-hover); color: var(--text); }
+  select option:checked { color: var(--accent); }
+  select option::checkmark { order: 1; margin-left: auto; padding-left: 14px; content: '✓'; font-size: 12px; }
+}

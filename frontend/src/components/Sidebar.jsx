@@ -22,6 +22,9 @@ const NAV = [
   { to: '/coop', label: 'Coop', Icon: IconUsers },
 ]
 
+// Skrót tytułu w zwiniętym panelu: „Between Angels And Insects” → BA
+const initials = (title) => (title || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('')
+
 // Przy „Coop”: liczba nowości od kolegi, a gdy sync nie działa — kropka z opisem błędu
 function CoopBadge() {
   const { unseen, configured, status } = useCoop()
@@ -49,11 +52,10 @@ export default function Sidebar({ collapsed, onToggle }) {
   if (collapsed) {
     return (
       <aside className="sidebar sidebar-collapsed">
-        <button className="sb-collapse-btn" onClick={onToggle} title="Rozwiń">»</button>
-        <button className="sb-new-icon" onClick={() => setShowUpload(true)} title="Nowa tabulatura"><IconPlus /></button>
+        <Link to="/" className="sb-mini-logo" title="GuitarTab"><img src="/logo.svg" alt="GuitarTab" /></Link>
         <div className="sb-nav-collapsed">
           {NAV.map(({ to, label, Icon }) => (
-            <Link key={to} to={to} title={label} className={`sb-icon-item ${location.pathname === to ? 'active' : ''}`}>
+            <Link key={to} to={to} title={label} aria-label={label} className={`sb-icon-item ${location.pathname === to ? 'active' : ''}`}>
               <Icon />{to === '/coop' && <CoopBadge />}
             </Link>
           ))}
@@ -63,13 +65,15 @@ export default function Sidebar({ collapsed, onToggle }) {
             <Link
               key={s.id}
               to={`/player/${s.id}`}
-              className={`sb-icon-item ${String(s.id) === activeId ? 'active' : ''}`}
+              className={`sb-icon-item sb-mini-song ${String(s.id) === activeId ? 'active' : ''}`}
               title={`${s.title} — ${s.artist}`}
             >
-              {s.title?.[0]?.toUpperCase() || <IconMusicNote />}
+              {initials(s.title) || <IconMusicNote />}
             </Link>
           ))}
         </nav>
+        <button className="sb-icon-item sb-mini-new" onClick={() => setShowUpload(true)} title="Nowa tabulatura"><IconPlus /></button>
+        <button className="sb-icon-item" onClick={onToggle} title="Rozwiń panel">»</button>
       </aside>
     )
   }

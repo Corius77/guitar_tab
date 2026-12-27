@@ -1354,7 +1354,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
 
       // Tryb edycji tabu przejmuje klawiaturę (też Ctrl+Z/Y/S), poza polami tekstowymi
       const ae = document.activeElement
-      const inField = ae?.tagName === 'INPUT' || ae?.tagName === 'TEXTAREA' || ae?.tagName === 'SELECT' || ae?.isContentEditable
+      const inField = ae?.tagName === 'INPUT' || ae?.tagName === 'TEXTAREA' || ae?.tagName === 'SELECT' || ae?.tagName === 'OPTION' || ae?.isContentEditable
       if (!inField && editorRef.current?.editing && editorRef.current.handleKey(e)) {
         e.stopPropagation()  // PlayerPage słucha na window (V, Y) — w edycji nie
         return
@@ -1365,7 +1365,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
 
       const el = document.activeElement
       const tag = el?.tagName
-      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'OPTION' || el?.isContentEditable
 
       const key = e.key
 
@@ -1595,13 +1595,19 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   // Spację) i całej strony poza oknami modalnymi. Select zdejmujemy po wyborze.
   useEffect(() => {
     const inModal = (el) => el.closest('.modal, .player-youtube-modal')
+    // W naszej rozwijce (base-select) fokus siedzi na <option> i zostaje tam po zamknięciu listy
+    const releaseSelect = () => setTimeout(() => {
+      const a = document.activeElement
+      if (a?.matches?.('select, option') && !inModal(a)) a.blur()
+    }, 0)
     const onClick = (e) => {
       if (e.detail === 0) return
+      if (e.target.closest?.('option')) releaseSelect()   // też ponowny wybór tej samej pozycji (bez change)
       const el = e.target.closest?.('button, input[type=range], input[type=checkbox], input[type=radio]')
       if (el && !inModal(el)) el.blur()
     }
     const onChange = (e) => {
-      if (e.target.tagName === 'SELECT' && !inModal(e.target)) e.target.blur()
+      if (e.target.tagName === 'SELECT') releaseSelect()
     }
     // Suwak puszczony poza sobą nie dostaje clicka — łapiemy samo puszczenie
     const onPointerUp = () => {

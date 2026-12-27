@@ -323,7 +323,7 @@ export default function PlayerPage() {
       if (document.querySelector('.modal')) return
       // Don't trigger if user is typing in an input
       const tag = document.activeElement?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'OPTION') return
 
       if (e.key.toLowerCase() === 'y' && backingYtId) {
         setBackingOn(on => !on)
