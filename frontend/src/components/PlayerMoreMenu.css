@@ -27,6 +27,7 @@
 .at-more-item:disabled { opacity: 0.35; cursor: default; }
 .at-more-item--on .at-more-label { color: #9bb6c8; }
 .at-more-label { flex: 1; min-width: 0; }
+.at-more-swatch { width: 36px; height: 6px; border-radius: 3px; }
 .at-more-badge { font-size: 11px; color: var(--accent); font-variant-numeric: tabular-nums; }
 .at-more-item kbd { font: inherit; font-size: 10px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; }
 @media (max-width: 640px) {

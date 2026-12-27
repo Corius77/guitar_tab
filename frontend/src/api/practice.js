@@ -13,13 +13,6 @@ export const getBarNotes     = (songId)           => axios.get(`/practice/songs/
 // Pusty tekst = usunięcie notatki
 export const saveBarNote     = (songId, bar, text) => axios.put(`/practice/songs/${songId}/bar-notes/${bar}/`, { text })
 
-export const getRecordings   = (songId)           => axios.get(`/practice/songs/${songId}/recordings/`)
-export const uploadRecording = (songId, formData) => axios.post(
-  `/practice/songs/${songId}/recordings/`, formData,
-  { headers: { 'Content-Type': 'multipart/form-data' } }
-)
-export const deleteRecording = (id)               => axios.delete(`/practice/recordings/${id}/`)
-
 // ── Dziennik + take'i z pluginu VST3 ─────────────────────────────────────────
 export const getJournal       = (params)          => axios.get('/practice/journal/', { params })
 export const getJournalDay    = (day)             => axios.get(`/practice/journal/${day}/`)

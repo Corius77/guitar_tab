@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import './AlphaTabPlayer.css'
 import KeyboardShortcutsModal from './KeyboardShortcutsModal'
-import RecordingPanel from './RecordingPanel'
 import RiffsModal from './RiffsModal'
 import AutoTakeRecorder from './AutoTakeRecorder'
 import PlayerMoreMenu from './PlayerMoreMenu'
@@ -365,7 +365,7 @@ function applyMixToApi(at, score, solo, backing, idx) {
 }
 
 // ── Component ──────────────────────────────────────────────────────────────
-export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onStatsChange, countInApiRef, onCountInChange, backing, backingYt, canEdit, onTabSaved, preset, moreItems, onChallenge }) {
+export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onStatsChange, countInApiRef, onCountInChange, backing, backingYt, canEdit, onTabSaved, preset, moreItems, onChallenge, headSlot }) {
   // Backing track z YT: { audioUrl, syncPoints } albo null. Tab gra normalnie (syntezator
   // wyciszony), a audio filmu idzie za kursorem — patrz utils/backingAudio.js.
   const backingRef = useRef(backing)
@@ -2723,6 +2723,8 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
               canEdit && { label: 'Edytuj tab', keys: 'E', on: editor.editing,
                 disabled: !ready || !canEditStaff(engineScore?.tracks[selectedTrackIndex ?? 0]?.staves[0]),
                 title: 'Klik w nutę, cyfry wpisują próg, strzałki przesuwają', onClick: toggleEdit },
+              user && { label: 'Ślady ćwiczeń', keys: 'H', on: barHeatOn, disabled: !ready, swatch: RAMP_GRADIENT_CSS,
+                title: 'Kolor taktu: czerwony grany rzadko, zielony najczęściej', onClick: toggleBarHeat },
               { label: 'Nowy wygląd tabu', badge: 'test', keys: 'G', on: ownEngine,
                 title: 'Własny silnik rysowania (eksperyment) — też w dzienniku i nagraniach kolegi', onClick: toggleOwnEngine },
               { label: 'Riffy', disabled: !ready, title: 'Powtórzenia i warianty', onClick: () => setShowRiffs(true) },
@@ -2735,6 +2737,31 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
             ...(moreItems?.length ? [{ title: 'Utwór', items: moreItems }] : []),
           ]}
         >
+          {ready && tracks.length > 1 && (
+            <label className="at-more-control">
+              <span>Ścieżka</span>
+              <select value={selectedTrackIndex ?? 'all'} onChange={handleTrackChange}>
+                <option value="all">Wszystkie ({tracks.length})</option>
+                {tracks.map((track, i) => (
+                  <option key={i} value={i}>{track.name || `Ścieżka ${i + 1}`}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {barHeatOn && peerHeats.length > 0 && (
+            <label className="at-more-control">
+              <span>Ślady</span>
+              <select value={heatPeer || ''} onChange={e => setHeatPeer(e.target.value || null)}
+                title="Czyje ślady pokazać — kolega ćwiczy ten sam plik tabu (coop)">
+                <option value="">moje</option>
+                {peerHeats.map(p => (
+                  <option key={p.peer} value={p.peer}>
+                    {p.peer}{p.last_practiced ? ` (ostatnio ${new Date(p.last_practiced).toLocaleDateString('pl-PL')})` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="at-more-control">
             <span>Tempo</span>
             <input type="range" min={BPM_MIN} max={BPM_MAX} step="1"
@@ -2775,62 +2802,8 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
         onRecOn={() => { if (!autoTakeOnRef.current) toggleAutoTake() }} />
     )}
 
-    <div className="at-wrap">
-      <div className="at-controls">
-        {/* Wybór ścieżki (solo/podkład są w dolnym pasku przy transporcie) */}
-        {ready && tracks.length > 1 && (
-          <div className="at-track-select">
-            <select
-              id="at-track-select-input"
-              className="at-track-select-dropdown"
-              aria-label="Ścieżka"
-              title="Ścieżka"
-              value={selectedTrackIndex ?? 'all'}
-              onChange={handleTrackChange}
-            >
-              <option value="all">Wszystkie ({tracks.length})</option>
-              {tracks.map((track, i) => (
-                <option key={i} value={i}>
-                  {track.name || `Ścieżka ${i + 1}`}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {/* Ślady ćwiczeń — kolor taktów na tabulaturze */}
-        {ready && user && (
-          <div className="at-heat">
-            <button
-              className={`at-heat-toggle ${barHeatOn ? 'at-heat-toggle--on' : ''}`}
-              onClick={toggleBarHeat}
-              title={barHeatOn
-                ? 'Ślady ćwiczeń: czerwone takty grane rzadko, zielone najczęściej. Klik ukrywa (H)'
-                : 'Pokoloruj takty wg tego, ile razem razy je przerabiałeś (H)'}
-            >
-              Ślady
-              {/* legenda = te same stopnie koloru co takty */}
-              <span className="at-heat-swatch" style={barHeatOn ? { background: RAMP_GRADIENT_CSS } : undefined} />
-            </button>
-
-            {barHeatOn && peerHeats.length > 0 && (
-              <span className="at-heat-source" title="Czyje ślady pokazać — kolega ćwiczy ten sam plik tabu (coop)">
-                <button
-                  className={`at-heat-source-btn ${!heatPeer ? 'at-heat-source-btn--on' : ''}`}
-                  onClick={() => setHeatPeer(null)}
-                >moje</button>
-                {peerHeats.map(p => (
-                  <button
-                    key={p.peer}
-                    className={`at-heat-source-btn ${heatPeer === p.peer ? 'at-heat-source-btn--on' : ''}`}
-                    onClick={() => setHeatPeer(p.peer)}
-                    title={`Ślady: ${p.peer}${p.last_practiced ? ` (ostatnio ${new Date(p.last_practiced).toLocaleDateString('pl-PL')})` : ''}`}
-                  >{p.peer}</button>
-                ))}
-              </span>
-            )}
-
-            {!heatPeer && progressInfo && progressInfo.played > 0 && (
+    {/* Pokrycie utworu siedzi w nagłówku strony, obok „Film” */}
+    {headSlot && ready && user && !heatPeer && progressInfo && progressInfo.played > 0 && createPortal(
               <button
                 className="at-progress-chip"
                 onClick={() => progressInfo.nextNewBar != null && leaveLoopTo(progressInfo.nextNewBar)}
@@ -2844,27 +2817,12 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
                   ? <span className="at-progress-chip-next">nowe od t. {progressInfo.nextNewBar} →</span>
                   : <span className="at-progress-chip-next">cały przerobiony</span>}
               </button>
-            )}
-          </div>
-        )}
+      , headSlot)}
 
-        {/* Postęp odtwarzania — linia na dolnej krawędzi paska */}
-        <div className="at-progress-bar">
-          <div className="at-progress-fill" style={{ width: `${progress}%` }} />
-        </div>
-
-        {/* Nagrywanie */}
-        <RecordingPanel
-          songId={songId}
-          user={user}
-          bpmPercent={originalBpmRef.current && bpm
-            ? Math.round((bpm / originalBpmRef.current) * 100)
-            : null}
-          onStartPlayback={() => { if (!playingRef.current) apiRef.current?.playPause() }}
-          onStopPlayback={() => { if (playingRef.current) apiRef.current?.pause() }}
-          disabled={!ready}
-        />
-
+    <div className="at-wrap">
+      {/* Postęp odtwarzania — linia na górnej krawędzi ramki */}
+      <div className="at-progress-bar">
+        <div className="at-progress-fill" style={{ width: `${progress}%` }} />
       </div>
 
       {/* Score */}

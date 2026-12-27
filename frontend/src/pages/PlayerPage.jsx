@@ -28,6 +28,7 @@ export default function PlayerPage() {
     const p = parsePlayerParams(location.search)
     return p && { ...p, key: location.key, songId: Number(id) }
   }, [location.search, location.key, id])
+  const [headSlot, setHeadSlot] = useState(null)   // tu player wkłada „100% · nowe od t. X”
   const [song, setSong] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -391,6 +392,7 @@ export default function PlayerPage() {
           </p>
         </div>
         <div className="song-actions">
+          <span ref={setHeadSlot} className="song-head-slot" />
           {song.videos?.length > 0 ? (
             <button className={`song-btn ${showYoutube ? 'on' : ''}`}
               onClick={() => showYoutube ? handleCloseYoutube() : setShowYoutube(true)}
@@ -499,6 +501,7 @@ export default function PlayerPage() {
             : isOwner && { label: 'Dodaj film z YouTube', onClick: handleAddYoutube },
           user && stats?.total_sessions > 0 && { label: 'Statystyki ćwiczeń', onClick: () => setHeatmapOpen(true) },
         ].filter(Boolean)}
+        headSlot={headSlot}
         backing={backingProp}
         backingYt={backingYtId ? {
           on: backingOn,

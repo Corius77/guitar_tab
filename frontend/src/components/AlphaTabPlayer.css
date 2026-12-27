@@ -1,4 +1,5 @@
 .at-wrap {
+  position: relative;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -6,18 +7,6 @@
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 8px 40px #00000055, 0 0 0 1px #ffffff05, inset 0 0 90px #00000033;
-}
-
-/* ── Transport controls ─────────────────────────────────────── */
-.at-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  position: relative;
-  padding: 8px 12px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  flex-wrap: wrap;
 }
 
 /* ── Buttons ─────────────────────────────────────────────────── */
@@ -46,8 +35,8 @@
 .at-btn-play:not(:disabled):hover  { box-shadow: 0 0 12px #8aa05a30; border-color: #8aa05a60; }
 .at-btn-pause:not(:disabled):hover { box-shadow: 0 0 12px #ffd06030; border-color: #ffd06060; }
 
-/* ── Postęp odtwarzania: linia na dolnej krawędzi paska ──────── */
-.at-progress-bar { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; }
+/* ── Postęp odtwarzania: linia na górnej krawędzi ramki ──────── */
+.at-progress-bar { position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 2; pointer-events: none; }
 .at-progress-fill { height: 100%; background: var(--accent); transition: width 0.3s linear; }
 
 /* ── Label + range wrappers ──────────────────────────────────── */
@@ -384,34 +373,6 @@
   position: absolute;
   border-radius: 3px;
 }
-
-.at-heat {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* Elementy paska nad tabem: jedna wysokość i jeden krój */
-.at-track-select-dropdown, .at-heat-toggle, .at-heat-source, .at-progress-chip {
-  height: 34px; box-sizing: border-box; border: 1px solid transparent; border-radius: var(--radius);
-  background: transparent; color: var(--text-2); font: 500 13px var(--font-sans); cursor: pointer;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
-}
-.at-heat-toggle:hover, .at-progress-chip:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
-.at-track-select-dropdown { background: var(--surface-2); border-color: var(--border); color: var(--text); padding: 0 10px; max-width: 220px; }
-.at-track-select-dropdown:hover { border-color: var(--border-2); }
-.at-track-select-dropdown:focus { outline: none; border-color: var(--accent); }
-
-.at-heat-toggle { display: inline-flex; align-items: center; gap: 9px; padding: 0 11px; flex-shrink: 0; }
-.at-heat-toggle--on { color: var(--text); }
-.at-heat-swatch { width: 44px; height: 6px; border-radius: 3px; background: var(--border-2); }
-
-.at-heat-source { display: inline-flex; padding: 2px; border-color: var(--border); }
-.at-heat-source-btn { background: none; border: 0; border-radius: 6px; padding: 0 9px; color: var(--text-2); font: 500 12px var(--font-sans); cursor: pointer; }
-.at-heat-source-btn:hover { color: var(--text); }
-.at-heat-source-btn--on { background: var(--surface-3); color: var(--text); }
-
-.at-controls > .at-rec-toggle { margin-left: auto; }
 
 /* ── AlphaTab cursors ────────────────────────────────────────── */
 .at-cursor-bar {
@@ -753,7 +714,11 @@
 }
 
 /* ── Pokrycie utworu + skok do nowego materiału ──────────────── */
-.at-progress-chip { display: inline-flex; align-items: center; gap: 8px; padding: 0 11px; white-space: nowrap; }
+.at-progress-chip {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; white-space: nowrap;
+  background: none; border: 0; border-radius: var(--radius); font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.at-progress-chip:hover:not(:disabled) { background: var(--surface-2); }
 .at-progress-chip:disabled { cursor: default; }
 .at-progress-chip-value { font-weight: 600; color: var(--text); }
 .at-progress-chip-next { color: #d08a5e; }
