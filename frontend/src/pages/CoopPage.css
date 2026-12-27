@@ -1,9 +1,9 @@
 .coop-page { max-width: 860px; margin: 0 auto; padding: 32px 20px 80px; }
 .coop-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
-.coop-header h1 { font-family: var(--font-serif); font-weight: 500; font-size: 30px; margin: 0 0 4px; }
+.coop-header h1 { font-size: 28px; margin: 0 0 4px; }
 .coop-sub { color: var(--text-2); font-size: 13px; margin: 0; }
 .coop-sub code { background: var(--surface-3); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
-.coop-page h2 { font-size: 14px; font-weight: 600; color: var(--text-2); margin: 28px 0 10px; text-transform: uppercase; letter-spacing: .06em; }
+.coop-page h2 { font-size: 16px; color: var(--text); margin: 28px 0 10px; }
 
 .coop-btn {
   background: var(--surface-3); border: 1px solid var(--border-2); color: var(--text);

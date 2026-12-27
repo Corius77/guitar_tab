@@ -51,7 +51,7 @@
   color: var(--text); font: inherit; padding: 4px 6px;
 }
 .atr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; color: var(--text-2); }
-.atr-list li::before { content: '● '; font-size: 9px; }
+.atr-list li::before { content: '● '; font-size: 10px; }
 .atr-list .ok::before { color: #5fae6e; }
 .atr-list .warn::before { color: #d9a441; }
 .atr-list .bad::before { color: #d9483b; }

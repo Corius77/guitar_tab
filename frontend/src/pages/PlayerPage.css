@@ -64,7 +64,7 @@
   min-width: 200px;
 }
 
-.player-title-area h1 { font-size: 28px; font-weight: 600; color: var(--text); margin: 0 0 4px; line-height: 1.15; }
+.player-title-area h1 { font-size: 28px; color: var(--text); margin: 0 0 4px; line-height: 1.15; }
 .player-sub { margin: 0; font: 13px/1.5 var(--font-sans); color: var(--text-2); }
 .player-artist { font-weight: 600; font-size: 14px; color: var(--accent); }
 

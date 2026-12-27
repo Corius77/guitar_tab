@@ -127,7 +127,7 @@
 }
 
 .sb-item-title {
-  font-family: var(--font-serif);
+  font-weight: 500;
   font-size: 14px;
   color: var(--text);
   white-space: nowrap;
@@ -179,7 +179,7 @@
   color: var(--text-muted);
 }
 .sb-section-label {
-  font-size: 12.5px;
+  font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -246,7 +246,6 @@
   text-decoration: none;
   color: var(--text-2);
   font-size: 14px;
-  font-family: var(--font-serif);
   transition: background 0.12s, color 0.12s;
 }
 .sb-bottom-link:hover { background: var(--surface-2); color: var(--text); }
@@ -262,7 +261,6 @@
 .sb-username {
   font-size: 13px;
   color: var(--text-2);
-  font-family: var(--font-serif);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -320,7 +318,6 @@
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text-2);
-  font-family: var(--font-serif);
   font-size: 15px;
   text-decoration: none;
   transition: background 0.12s, color 0.12s, border-color 0.12s;

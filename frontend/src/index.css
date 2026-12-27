@@ -22,7 +22,6 @@
   --radius:        8px;
   --radius-lg:     12px;
   --font-sans:     Inter, system-ui, -apple-system, sans-serif;
-  --font-serif:    'Newsreader', Georgia, 'Times New Roman', serif;
 }
 
 /* ── Base ────────────────────────────────────────────────────── */
@@ -45,24 +44,12 @@ body {
   color-scheme: dark;
 }
 
-/* ── Nagłówki — redakcyjny serif (klimat Claude / okładki) ───── */
-h1, h2, h3, h4 {
-  font-family: var(--font-serif);
-  font-weight: 500;
-  letter-spacing: -0.2px;
-}
-
-/* Tytuły, wykonawcy, nagłówki sekcji i liczby — też serif */
-.home-title, .song-count, .empty-state,
-.song-title, .song-artist, .song-album,
-.pg-heading, .pg-section-title, .pg-song-title, .pg-song-artist,
-.pg-streak-count, .pg-streak-label, .pg-stat-val, .pg-stat-lbl,
-.hm-title, .ks-title, .ks-section-title,
-.mh-subtitle, .mh-stat-value,
-.navbar-user, .auth-switch,
-.at-bpm-input, .at-bpm-panel-label, .at-loop-label {
-  font-family: var(--font-serif);
-}
+/* ── Typografia: jedna czcionka (Inter), hierarchia = rozmiar i grubość ──
+   Rozmiary: 10–14 tekst i etykiety, 16 sekcja, 18 podtytuł/okno, 20–24 liczby, 28 tytuł strony.
+   Grubości: 400 tekst, 500 nazwy i przyciski, 600 nagłówki, 700 tytuł strony. */
+h1, h2, h3, h4 { font-weight: 600; letter-spacing: -0.01em; }
+h1 { font-weight: 700; letter-spacing: -0.02em; }
+button, input, select, textarea, kbd { font-family: inherit; }
 
 /* ── Winieta — przyciemnione krawędzie kadru (cała aplikacja) ── */
 body::before {

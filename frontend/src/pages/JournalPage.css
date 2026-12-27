@@ -32,7 +32,6 @@
   padding: 5px 12px;
   font-size: 13px;
   color: #e8a060;
-  font-family: var(--font-serif);
 }
 
 .jr-layout {
@@ -128,7 +127,7 @@
   padding: 12px;
 }
 .jr-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.jr-cal-title { font-family: var(--font-serif); font-size: 16px; text-transform: capitalize; }
+.jr-cal-title { font-size: 16px; text-transform: capitalize; }
 .jr-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .jr-cal-wd { font-size: 10px; color: var(--text-muted); text-align: center; text-transform: uppercase; }
 .jr-cal-day {
@@ -224,13 +223,13 @@
 .jr-scale-btn.on { color: var(--accent); }
 .jr-scale-btn:hover { color: var(--accent-hover); }
 
-.jr-entry-title { font-family: var(--font-serif); font-size: 18px !important; }
+.jr-entry-title { font-size: 18px !important; }
 .jr-notes { resize: vertical; line-height: 1.55; min-height: 110px; }
 .jr-tags { font-size: 13px !important; }
 
 .jr-section { margin-top: 10px; }
 .jr-section-title {
-  font-size: 16px; margin: 0 0 10px; color: var(--text-2);
+  font-size: 16px; margin: 0 0 10px; color: var(--text);
   border-bottom: 1px solid var(--border); padding-bottom: 6px;
 }
 
@@ -292,7 +291,7 @@
 .jr-take-top { display: flex; align-items: center; gap: 8px; }
 .jr-take-title {
   flex: 1; min-width: 0;
-  font-family: var(--font-serif); font-size: 16px !important;
+  font-size: 16px !important;
   background: transparent !important; border-color: transparent !important; padding: 2px 6px !important;
 }
 .jr-take-title:hover { border-color: var(--border) !important; }
@@ -312,7 +311,7 @@
 
 /* Sesje */
 .jr-sessions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
-.jr-sessions a { color: var(--text); text-decoration: none; font-family: var(--font-serif); }
+.jr-sessions a { color: var(--text); text-decoration: none; }
 .jr-sessions a:hover { color: var(--accent); }
 .jr-sess-meta { float: right; font-size: 12px; color: var(--text-2); }
 
@@ -320,7 +319,7 @@
 .jr-ex-select { min-width: 200px; }
 .jr-stats { display: flex; gap: 28px; flex-wrap: wrap; }
 .jr-stats > div { display: flex; flex-direction: column; }
-.jr-stat-val { font-family: var(--font-serif); font-size: 26px; color: var(--text); }
+.jr-stat-val { font-weight: 700; font-size: 24px; color: var(--text); }
 .jr-stat-lbl { font-size: 12px; color: var(--text-muted); }
 .jr-chart { width: 100%; height: auto; margin-top: 8px; }
 .jr-chart-grid { stroke: var(--border); stroke-width: 1; }
@@ -340,7 +339,7 @@
   display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
   padding-bottom: 6px; margin-bottom: 10px; border-bottom: 1px solid var(--border);
 }
-.jr-tg-title { font-family: var(--font-serif); font-size: 18px; color: var(--text); text-decoration: none; }
+.jr-tg-title { font-size: 18px; color: var(--text); text-decoration: none; }
 a.jr-tg-title:hover { color: var(--accent); }
 .jr-tg-count { margin-left: auto; font-size: 12px; color: var(--text-muted); }
 

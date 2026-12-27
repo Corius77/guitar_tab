@@ -12,27 +12,27 @@
 .te-thin { stroke-width: 1; }
 .te-beam { stroke: var(--text-2); stroke-width: 3; fill: none; }
 
-.te-fret { font-size: 13.5px; font-weight: 600; text-anchor: middle; fill: var(--text); font-variant-numeric: tabular-nums; }
+.te-fret { font-size: 14px; font-weight: 600; text-anchor: middle; fill: var(--text); font-variant-numeric: tabular-nums; }
 .te-fret--soft { fill: var(--text-2); font-weight: 500; }
 .te-fret--dead { fill: var(--text-2); }
-.te-fret--grace { font-size: 10.5px; }
+.te-fret--grace { font-size: 11px; }
 .te-fret--accent { fill: #f0a070; }
 
-.te-section { font-family: var(--font-serif); font-size: 17px; font-weight: 600; fill: var(--accent); }
+.te-section { font-size: 16px; font-weight: 600; fill: var(--accent); }
 .te-tempo { font-family: var(--font-sans); font-size: 12px; font-weight: 500; fill: var(--text-2); }
 .te-barnum { font-size: 10px; fill: #75664f; }
 .te-repeat { font-size: 11px; font-weight: 600; text-anchor: end; fill: var(--text-2); }
 .te-track { font-size: 12px; font-weight: 600; fill: var(--text-2); }
-.te-tuning { font-size: 9px; text-anchor: middle; fill: #75664f; }
-.te-ts text { font-family: var(--font-serif); font-size: 23px; font-weight: 600; text-anchor: middle; fill: var(--text-2); }
+.te-tuning { font-size: 10px; text-anchor: middle; fill: #75664f; }
+.te-ts text { font-size: 23px; font-weight: 600; text-anchor: middle; fill: var(--text-2); }
 .te-tuplet { font-size: 10px; font-style: italic; text-anchor: middle; fill: var(--text-2); }
 
-.te-lane text { font-size: 10.5px; fill: var(--text-2); }
+.te-lane text { font-size: 11px; fill: var(--text-2); }
 .te-lane path { stroke: #6b5b47; fill: none; }
-.te-lane--chord text { font-size: 12.5px; font-weight: 600; fill: var(--text); }
+.te-lane--chord text { font-size: 13px; font-weight: 600; fill: var(--text); }
 .te-lane--text text { font-style: italic; }
 .te-arc path, .te-bend path { stroke: var(--text-2); stroke-width: 1.2; fill: none; stroke-linecap: round; }
-.te-arc text, .te-bend text { font-size: 9.5px; text-anchor: middle; fill: var(--text-2); }
+.te-arc text, .te-bend text { font-size: 10px; text-anchor: middle; fill: var(--text-2); }
 .te-bend path { stroke: var(--accent); }
 .te-bend text { fill: #d99a72; }
 .te-volta path { stroke: var(--text-2); fill: none; }

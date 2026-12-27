@@ -35,7 +35,7 @@
 
 .pg-heading {
   font-size: 28px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--text);
   margin: 0;
   letter-spacing: -0.5px;
@@ -53,7 +53,7 @@
 .pg-streak-fire { font-size: 18px; }
 .pg-streak-count {
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
   color: #ffb040;
   line-height: 1;
 }
@@ -87,10 +87,10 @@
   box-shadow: 0 4px 20px #00000030;
 }
 
-.pg-stat-icon { font-size: 22px; margin-bottom: 2px; }
+.pg-stat-icon { font-size: 20px; margin-bottom: 2px; }
 .pg-stat-val  {
-  font-size: 26px;
-  font-weight: 800;
+  font-size: 24px;
+  font-weight: 700;
   color: var(--text);
   letter-spacing: -0.5px;
   line-height: 1;
@@ -107,14 +107,7 @@
   margin-bottom: 32px;
 }
 
-.pg-section-title {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-2);
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  margin: 0 0 14px;
-}
+.pg-section-title { font-size: 16px; color: var(--text); margin: 0 0 14px; }
 
 /* ── Activity calendar ──────────────────────────────────────── */
 .pg-calendar {
@@ -150,7 +143,7 @@
   padding-top: 2px;
 }
 .pg-calendar-days span {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--text-muted);
   height: 12px;
   line-height: 12px;
