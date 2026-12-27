@@ -4,7 +4,7 @@
 .te-system { position: absolute; left: 0; right: 0; content-visibility: auto; }
 .te-svg { position: relative; display: block; overflow: visible; font-family: var(--font-sans); }
 
-.te-strings { stroke: #4b3f31; stroke-width: 1; fill: none; shape-rendering: crispEdges; }
+.te-strings { stroke: #75654f; stroke-width: 1; fill: none; shape-rendering: crispEdges; }
 .te-barline { stroke: #6b5b47; stroke-width: 1; fill: none; shape-rendering: crispEdges; }
 .te-thick { stroke: var(--text-2); stroke-width: 3; fill: none; }
 .te-ink { fill: var(--text-2); }
@@ -38,8 +38,9 @@
 .te-volta path { stroke: var(--text-2); fill: none; }
 .te-volta text { font-size: 11px; fill: var(--text-2); }
 
-.te-heat { position: absolute; height: 4px; border-radius: 2px; opacity: 0.75; }
-.te-heat--cold { opacity: 1; background: repeating-linear-gradient(90deg, #3c3226 0 5px, transparent 5px 9px); }
+.te-heat { position: absolute; height: 6px; border-radius: 0 0 4px 4px; }
+.te-heat-bg { position: absolute; border-radius: 4px 4px 0 0; pointer-events: none; }
+.te-heat--cold { background: repeating-linear-gradient(90deg, #5a4b38 0 5px, transparent 5px 9px); }
 .te-loop { position: absolute; background: #6f93b014; border-radius: 4px; pointer-events: none; }
 .te-loop--on { background: #6f93b02e; }
 .te-loop--first { border-left: 3px solid #6f93b080; }

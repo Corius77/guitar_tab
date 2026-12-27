@@ -1,4 +1,4 @@
-import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { rampColorCss } from '../utils/practiceHeat'
 import { beatAt as editBeatAt } from '../utils/tabEdit'
 import { beatAtPoint, bendLabel, layoutScore, stringAtPoint, xInBar } from './layout'
@@ -281,8 +281,14 @@ const Heat = memo(function Heat({ sys, heat }) {
   return sys.bars.map(b => {
     const t = heat.at(b.index + 1)
     if (t <= 0 && !heat.markCold) return null
-    return <i key={b.index} className={`te-heat ${t > 0 ? '' : 'te-heat--cold'}`}
-      style={{ left: b.x + 1, width: b.w - 2, top: sys.heatY, background: t > 0 ? rampColorCss(t) : undefined }} />
+    return (
+      <Fragment key={b.index}>
+        {t > 0 && <i className="te-heat-bg"
+          style={{ left: b.x + 1, width: b.w - 2, top: sys.y0 - 10, height: sys.heatY - sys.y0 + 10, background: rampColorCss(t, 0.24) }} />}
+        <i className={`te-heat ${t > 0 ? '' : 'te-heat--cold'}`}
+          style={{ left: b.x + 1, width: b.w - 2, top: sys.heatY, background: t > 0 ? rampColorCss(t) : undefined }} />
+      </Fragment>
+    )
   })
 })
 
@@ -429,8 +435,8 @@ const TabView = forwardRef(function TabView({
       <div ref={barRef} className="te-curbar" />
       {layout?.systems.map((sys, i) => (
         <div key={i} className="te-system" style={{ top: sys.y, height: sys.h }}>
-          <LoopRange sys={sys} loop={loop} />
           <Heat sys={sys} heat={heat} />
+          <LoopRange sys={sys} loop={loop} />
           <System sys={sys} si={i} multi={layout.staves.length > 1} />
           {sys.noteY != null && sys.bars.filter(b => notes[b.index + 1]).map(b => (
             <button key={b.index} className="te-note" style={{ left: b.x + 1, top: sys.noteY, maxWidth: b.w - 6 }}
