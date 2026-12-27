@@ -79,7 +79,7 @@ export default function Sidebar({ collapsed, onToggle }) {
     <aside className="sidebar">
       <div className="sb-top">
         <Link to="/" className="sb-brand">
-          <Logo />
+          <Logo size={30} />
           <span className="brand-name">Guitar<b>Tab</b></span>
         </Link>
         <button className="sb-collapse-btn" onClick={onToggle} title="Zwiń">«</button>

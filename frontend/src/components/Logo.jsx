@@ -1,10 +1,15 @@
-// Znak apki: kostka do gitary, a na niej linie tabu z jedną nutą. Ta sama grafika co public/logo.svg (favicon).
+// Znak apki: Flying V. Ta sama gitara co w public/logo.svg (favicon: na ciemnym kafelku i bez kluczy, bo ma 16 px).
 export default function Logo({ size = 26 }) {
   return (
     <svg className="logo-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M16 30.5C12.2 30.5 2.5 14.8 2.5 8.6 2.5 4 8.8 1.8 16 1.8S29.5 4 29.5 8.6C29.5 14.8 19.8 30.5 16 30.5Z" fill="#b86a3e" />
-      <path d="M7 9h18M8.8 14.5h14.4M11.8 20h8.4" stroke="#17130d" strokeWidth="1.7" strokeLinecap="round" />
-      <circle cx="18.6" cy="14.5" r="3.4" fill="#e7ddc9" stroke="#b86a3e" strokeWidth="1.4" />
+      <g transform="translate(15.6 16.4) rotate(45) scale(.86)">
+        <path d="M0-6.5L-3.4-4.6-11.2 13.2-5.6 15.6 0 5.4Z" fill="#d17a45" />
+        <path d="M0-6.5L3.4-4.6 11.2 13.2 5.6 15.6 0 5.4Z" fill="#a3552e" />
+        <path d="M0 .6V-7" stroke="#17130d" strokeWidth="5.3" />
+        <path d="M-3.9-18.6H3.9M-3.3-21.2H3.3" stroke="#e7ddc9" strokeWidth="1.3" strokeLinecap="round" />
+        <path d="M-1.75.2V-16.4L-2.5-18 0-24.4 2.5-18 1.75-16.4V.2Z" fill="#e7ddc9" />
+        <path d="M-2.9 3.1H2.9" stroke="#17130d" strokeWidth="1.5" strokeLinecap="round" />
+      </g>
     </svg>
   )
 }
