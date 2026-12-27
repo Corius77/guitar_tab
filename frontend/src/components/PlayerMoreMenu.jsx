@@ -22,7 +22,7 @@ export default function PlayerMoreMenu({ open, onOpenChange, dot, groups, childr
         className={`at-track-solo at-more-btn ${open ? 'at-track-solo--on' : ''}`}
         onClick={() => onOpenChange(!open)}
         aria-expanded={open}
-        title="Więcej: ścieżka, ślady, edycja, notatki, zapisane pętle, głośności, wideo, statystyki (W)"
+        title="Więcej: ślady, edycja, notatki, zapisane pętle, głośności, wideo, statystyki (W)"
       >WIĘCEJ{dot && <span className="at-more-dot" />}</button>
 
       {open && (

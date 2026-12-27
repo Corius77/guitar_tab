@@ -10,6 +10,17 @@ import './TabView.css'
 
 const REST_NAMES = { 8: 1, 16: 2, 32: 3, 64: 4 }
 
+/** Nagłówek sekcji: duży napis na środku, linie po bokach. */
+function SectionTitle({ s }) {
+  const half = s.label.length * 6.8 + 20   // szerokość napisu z grubsza (22 px)
+  return (
+    <g>
+      <path className="te-section-line" d={`M${s.x0} ${s.y - 7.5}H${s.x - half}M${s.x + half} ${s.y - 7.5}H${s.x1}`} />
+      <text className="te-section" x={s.x} y={s.y}>{s.label}</text>
+    </g>
+  )
+}
+
 function Rest({ x, y, dur, gap }) {
   if (dur <= 1) return <rect className="te-ink" x={x - 6} y={y - gap / 2} width="12" height="5" />
   if (dur === 2) return <rect className="te-ink" x={x - 6} y={y + gap / 2 - 5} width="12" height="5" />
@@ -217,10 +228,10 @@ const System = memo(function System({ sys, si, multi }) {
   const { y0, y1 } = sys
   return (
     <svg className="te-svg" width="100%" height={sys.h} aria-hidden="true">
+      {sys.section && <SectionTitle s={sys.section} />}
       {sys.bars.map((b) => {
         const mb = b.mb
         const tempo = mb.tempoAutomations?.[0]
-        const label = mb.section?.text || mb.section?.marker
         const end = b.x + b.w
         const alt = [0, 1, 2, 3, 4, 5, 6, 7].filter(i => mb.alternateEndings & (1 << i)).map(i => `${i + 1}.`).join(' ')
         const prevAlt = mb.previousMasterBar?.alternateEndings
@@ -230,11 +241,7 @@ const System = memo(function System({ sys, si, multi }) {
         })
         return (
           <g key={b.index}>
-            {(label || tempo) && (
-              <text className="te-section" x={b.x + 1} y={sys.sectionY}>
-                {label}{tempo && <tspan className="te-tempo" dx={label ? 10 : 0}>♩ = {Math.round(tempo.value)}</tspan>}
-              </text>
-            )}
+            {tempo && <text className="te-tempo" x={b.x + 1} y={sys.tempoY}>♩ = {Math.round(tempo.value)}</text>}
             {alt && (
               <g className="te-volta">
                 <path d={`M${b.x + 1} ${sys.voltaY + 11}${prevAlt === mb.alternateEndings ? `M${b.x + 1} ${sys.voltaY}` : `V${sys.voltaY}`}H${end - 2}`} />

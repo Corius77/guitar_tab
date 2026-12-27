@@ -70,6 +70,14 @@
 
 /* ── Akcje utworu (film, ⋯) ──────────────────────────────────── */
 .song-actions { display: flex; align-items: center; gap: 8px; }
+.song-head-slot { display: inline-flex; align-items: center; gap: 4px; }
+/* te dwa wkłada tu player portalem; order, bo kolejność portali zależy od tego, co wczyta się pierwsze */
+.song-head-slot .at-track-select {
+  order: -1; height: 36px; max-width: 200px; padding: 0 10px; box-sizing: border-box; cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); font-size: 13px; font-weight: 500;
+}
+.song-head-slot .at-track-select:hover { background: var(--surface-3); border-color: var(--border-2); }
 .song-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   height: 36px; padding: 0 14px;

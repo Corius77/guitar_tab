@@ -2737,17 +2737,6 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
             ...(moreItems?.length ? [{ title: 'Utwór', items: moreItems }] : []),
           ]}
         >
-          {ready && tracks.length > 1 && (
-            <label className="at-more-control">
-              <span>Ścieżka</span>
-              <select value={selectedTrackIndex ?? 'all'} onChange={handleTrackChange}>
-                <option value="all">Wszystkie ({tracks.length})</option>
-                {tracks.map((track, i) => (
-                  <option key={i} value={i}>{track.name || `Ścieżka ${i + 1}`}</option>
-                ))}
-              </select>
-            </label>
-          )}
           {barHeatOn && peerHeats.length > 0 && (
             <label className="at-more-control">
               <span>Ślady</span>
@@ -2802,7 +2791,14 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
         onRecOn={() => { if (!autoTakeOnRef.current) toggleAutoTake() }} />
     )}
 
-    {/* Pokrycie utworu siedzi w nagłówku strony, obok „Film” */}
+    {/* Ścieżka i pokrycie utworu siedzą w nagłówku strony, obok „Film” */}
+    {headSlot && ready && tracks.length > 1 && createPortal(
+      <select className="at-track-select" aria-label="Ścieżka" title="Która ścieżka na tabie"
+        value={selectedTrackIndex ?? 'all'} onChange={handleTrackChange}>
+        <option value="all">Wszystkie ({tracks.length})</option>
+        {tracks.map((track, i) => <option key={i} value={i}>{track.name || `Ścieżka ${i + 1}`}</option>)}
+      </select>
+    , headSlot)}
     {headSlot && ready && user && !heatPeer && progressInfo && progressInfo.played > 0 && createPortal(
               <button
                 className="at-progress-chip"

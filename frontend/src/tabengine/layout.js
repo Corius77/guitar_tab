@@ -56,6 +56,8 @@ function noteText(n) {
   return n.isHarmonic ? `<${t}>` : t
 }
 
+export const sectionTitle = (mb) => mb.section?.text || mb.section?.marker || ''
+
 /** Głosy, w których coś gra (indeksy); cichy takt = sam pierwszy. Głos z samych pauz tylko by przeszkadzał. */
 function activeVoices(bar) {
   const on = bar.voices.map((v, i) => i).filter(i => bar.voices[i].beats.some(b => b.notes.length > 0))
@@ -142,9 +144,22 @@ export function layoutScore(score, tracks, width, { notes = {}, from = 1, to = I
   for (const m of measured) {
     const row = rows[rows.length - 1]
     const need = m.fixed + m.flex
-    if (row && row.need + need <= inner) { row.bars.push(m); row.need += need }
-    else { startRow(m); rows.push({ bars: [m], need: m.fixed + m.flex }) }
+    // Sekcja zawsze zaczyna nową linijkę — jej nagłówek stoi na środku
+    const title = sectionTitle(m.mb)
+    if (row && !title && row.need + need <= inner) { row.bars.push(m); row.need += need }
+    else { startRow(m); rows.push({ bars: [m], need: m.fixed + m.flex, title }) }
   }
+  // Końcówka sekcji z jednym krótkim taktem: dobieramy mu takt z linijki wyżej
+  // (nie na pięciolinii — tam pierwszy takt linijki ma doliczony klucz)
+  if (!notation.length) rows.forEach((row, i) => {
+    const prev = rows[i - 1]
+    if (!prev || row.title || row.bars.length > 1 || prev.bars.length < 3) return
+    const m = prev.bars[prev.bars.length - 1]
+    const need = m.fixed + m.flex
+    if (row.need + need > inner) return
+    prev.bars.pop(); prev.need -= need
+    row.bars.unshift(m); row.need += need
+  })
 
   const barPos = []
   const noteAt = new Map()
@@ -156,8 +171,8 @@ export function layoutScore(score, tracks, width, { notes = {}, from = 1, to = I
     const fixed = row.bars.reduce((a, b) => a + b.fixed, 0)
     const flex = row.bars.reduce((a, b) => a + b.flex, 0)
     const fill = (inner - fixed) / flex
-    // Ostatni, niepełny system nie rozjeżdża się na całą szerokość
-    const k = si === rows.length - 1 ? Math.min(fill, 1.35) : fill
+    // Ostatni, niepełny system (utworu albo sekcji) nie rozjeżdża się na całą szerokość
+    const k = si === rows.length - 1 || rows[si + 1].title ? Math.min(fill, 1.6) : fill
     let x = PAD_X
     const sys = { index: si, y, bars: [], staves: [], arcs: [], slides: [] }
 
@@ -180,7 +195,15 @@ export function layoutScore(score, tracks, width, { notes = {}, from = 1, to = I
     // Nagłówek systemu: sekcja/tempo, volta, notatki — tylko gdy występują
     const has = (f) => sys.bars.some(f)
     let top = 0
-    if (has(b => b.mb.section || b.mb.tempoAutomations?.length)) { top += 22; sys.sectionY = top - 7 }
+    if (row.title) {
+      if (si > 0) top += 14
+      sys.section = { label: row.title, x: PAD_X + inner / 2, x0: PAD_X, x1: PAD_X + inner, y: top + 24 }
+      top += 40
+    }
+    if (has(b => b.mb.tempoAutomations?.length)) {
+      top += row.title ? 8 : 22
+      sys.tempoY = top - 7
+    }
     if (has(b => notes[b.index + 1])) { sys.noteY = top; top += 21 }
     if (has(b => b.mb.alternateEndings)) { sys.voltaY = top + 3; top += 18 }
     sys.numY = top + 10
