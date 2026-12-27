@@ -74,9 +74,9 @@
 }
 
 /* ── Ekran „Dziś” ──────────────────────────────────────────────── */
-.today { max-width: 900px; margin: 0 auto; padding: 36px 20px 80px; }
-.today h1 { font-size: 30px; margin: 0 0 18px; color: var(--text); }
-.today h3 { font-size: 16px; margin: 0 0 10px; color: var(--text); }
+.home-today { max-width: 900px; margin: 0 auto; padding: 36px 20px 80px; }
+.home-today h1 { font-size: 30px; margin: 0 0 18px; color: var(--text); }
+.home-today h3 { font-size: 16px; margin: 0 0 10px; color: var(--text); }
 .td-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
 .td-card {
   display: flex; flex-direction: column; gap: 6px; padding: 18px 20px;

@@ -124,7 +124,7 @@ export default function HomePage() {
       .catch(() => setFailed(true))
   }, [library.length])
 
-  if (failed) return <div className="today"><p className="coop-error">Nie udało się wczytać utworów. Sprawdź, czy backend działa.</p></div>
+  if (failed) return <div className="home-today"><p className="coop-error">Nie udało się wczytać utworów. Sprawdź, czy backend działa.</p></div>
   if (!songs) return <div className="welcome"><div className="spinner" /></div>
 
   if (!songs.length) {
@@ -144,7 +144,7 @@ export default function HomePage() {
   }
 
   return (
-    <div className="today">
+    <div className="home-today">
       <h1>Dziś</h1>
       <div className="td-grid">
         <Continue song={songs[0]} loggedIn={!!user} />
