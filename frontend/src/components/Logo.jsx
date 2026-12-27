@@ -1,12 +1,12 @@
-// Logo apki: napis cięty jak z plakatu, a „A” w GUITAR to strat z gryfem w górę. Litery są narysowane
+// Logo apki: napis cięty jak z plakatu, a „A” w GUITAR to strat do góry nogami. Litery są narysowane
 // ręcznie (wielokąty, żaden font). Favicon (public/logo.svg) = to samo GT na pomarańczowej naklejce.
 // `worn` = zadrapania; tylko w dużym rozmiarze, w panelu bocznym robi się z nich szum.
 export default function Logo({ height = 60, worn = false }) {
   return (
-    <svg className="logo-word" height={height} viewBox="-2 -17 110 40" role="img" aria-label="GuitarTab">
+    <svg className="logo-word" height={height} viewBox="-2 -4 110 37" role="img" aria-label="GuitarTab">
       {worn && (
         <mask id="logo-worn">
-          <path d="M-9-20H114V30H-9Z" fill="#fff" />
+          <path d="M-9-20H114V40H-9Z" fill="#fff" />
           <path d="M29.3 5.7 33.1 4.1 36.8 2.0 32.9 3.6ZM4.4 11.4 6.0 10.9 7.4 9.9 5.8 10.4ZM5.5 4.1 7.3 2.9 8.8 1.4 7.0 2.6ZM59.8 20.2 64.1 19.3 68.2 17.8 63.9 18.8ZM97.5 2.6 99.6 2.1 101.7 1.2 99.5 1.7ZM29.4 17.7 31.6 16.8 33.6 15.3 31.3 16.2ZM63.6 8.9 65.3 8.3 66.8 7.3 65.1 7.9ZM66.6 10.4 69.5 9.4 72.2 7.8 69.3 8.8ZM49.5 20.8 53.7 17.8 57.7 14.5 53.4 17.4ZM98.2 4.6 100.2 3.5 101.8 1.9 99.8 3.0ZM-1.1 15.2 4.1 14.0 9.1 12.2 3.9 13.4ZM85.4 9.0 89.4 7.2 93.2 4.9 89.2 6.7ZM82.5 21.2 85.9 19.2 88.8 16.7 85.5 18.7ZM2.0 18.0 6.3 14.5 10.4 10.6 6.0 14.2ZM38.2 14.9 39.6 13.9 40.5 12.5 39.1 13.5ZM15.0 3.6 17.2 3.4 19.3 2.9 17.1 3.0ZM38.1 18.2 40.0 17.8 41.7 17.0 39.8 17.3ZM53.3 18.6 56.1 18.0 58.8 17.0 56.0 17.5ZM31.8 21.9 36.7 18.0 41.4 13.7 36.5 17.6ZM13.9 7.1 18.1 5.6 22.1 3.7 17.9 5.2ZM-2.8 9.8 0.5 9.3 3.7 8.2 0.3 8.7ZM93.3 17.0 97.3 14.3 101.1 11.2 97.1 14.0ZM86.4 18.3 91.9 16.2 97.1 13.3 91.6 15.5ZM18.2 5.0 21.3 4.3 24.4 3.2 21.2 3.9ZM-1.5 4.4 0.1 4.2 1.6 3.4 -0.1 3.5ZM60.0 4.7 62.7 4.1 65.2 2.9 62.6 3.6ZM33.3 3.8 37.2 3.6 40.9 2.8 37.1 3.1ZM6.6 5.3 8.9 3.1 10.9 0.6 8.6 2.8ZM80.4 4.2 84.6 4.3 88.7 3.9 84.5 3.9ZM51.5 3.0 55.6 1.9 59.3 0.0 55.3 1.1ZM85.9 15.2 88.2 14.6 90.2 13.3 87.9 13.9ZM51.3 16.6 54.4 16.0 57.4 15.0 54.3 15.6Z" fill="#000" />
         </mask>
       )}
@@ -16,13 +16,13 @@ export default function Logo({ height = 60, worn = false }) {
           <path fillRule="evenodd" d="M53.6 0.2 61.6 -0.5 64.1 2.6 64.0 8.7 62.1 11.1 65.7 21.6 61.8 21.1 59.0 12.8 58.0 12.8 58.5 21.5 54.7 21.2ZM57.5 3.5 60.4 3.2 60.5 8.9 57.9 9.2Z" fill="#e7ddc9" />
           <path fillRule="evenodd" d="M68.2 -1.0 79.9 -3.0 79.8 1.3 76.6 1.7 77.9 20.4 74.0 19.6 72.8 2.2 68.8 2.9ZM84.2 1.2 87.8 1.0 90.6 21.5 87.1 21.6 86.8 17.3 84.1 17.3 83.3 21.2 79.7 20.7ZM85.7 6.2 86.4 13.9 84.6 13.9ZM91.8 -0.7 99.6 -1.7 102.3 1.0 102.4 6.8 100.9 9.2 103.5 11.5 103.6 18.0 101.2 21.3 93.3 21.4ZM95.9 2.6 98.5 2.3 98.7 7.3 96.3 7.6ZM96.5 11.4 99.4 11.3 99.7 17.3 96.9 17.6Z" fill="#d17a45" />
         </g>
-        {/* strat: korpus, kieszeń gryfu, gryf, główka z kluczami, przetworniki */}
+        {/* strat do góry nogami: rogi korpusu = nogi „A”; korpus, kieszeń gryfu, gryf z główką, klucze, przetworniki */}
         <g transform="translate(47.4 0)">
-          <path d="M-1.7 8.8-3.4 7.4-4.2 3.2-5.9 2.2-7.5 4.4-6.9 8.6-5.8 11.4-7.6 14.2-8.2 17.8-6.4 21-1.6 22.6 4.4 21.8 7.6 19.4 7.8 15.6 5.7 11.6 7 7.6 6.4 5 4.8 4.4 3.4 7.6 1.7 8.8Z" fill="#d17a45" />
-          <path d="M-2.2 6H2.2V10.9H-2.2Z" fill="#100e0b" />
-          <path d="M-1.35 10.2V-7.6L-2.5 -9.4-2 -14.2-.2 -15.8 2.4 -15.2 2.9 -13.2 1.4 -11.6 1.35 -7.6V10.2Z" fill="#e7ddc9" />
-          <path d="M-2.2 -9.9H-3.7M-2 -11.7H-3.5M-1.8 -13.5H-3.3" stroke="#e7ddc9" />
-          <path d="M-2.6 13.2H2.6M-2.6 15.6H2.6M-2.6 17.7 2.6 18.7" stroke="#100e0b" strokeWidth="1.15" />
+          <path d="M1.7 14.2L3.4 15.6L4.7 19.8L6.8 20.8L8.2 18.6L6.7 14.4L5.2 11.6L6.3 8.8L5.9 5.2L4.1 2.0L0.9 0.4L-2.7 1.2L-5.2 3.6L-6.1 7.4L-5.1 11.4L-7.0 15.4L-6.9 18.0L-5.2 18.6L-3.4 15.4L-1.7 14.2Z" fill="#d17a45" />
+          <path d="M-2.2 12.1H2.2V17H-2.2Z" fill="#100e0b" />
+          <path d="M1.4 12.8L1.4 23.6L2.5 25.4L2.0 30.2L0.2 31.8L-2.4 31.2L-2.9 29.2L-1.4 27.6L-1.4 23.6L-1.4 12.8Z" fill="#e7ddc9" />
+          <path d="M2.2 25.9H3.7M2.2 27.7H3.7M2.2 29.5H3.7" stroke="#e7ddc9" />
+          <path d="M-2.4 9.8H2.4M-2 7.4H2M-1.7 4.3 1.7 5.3" stroke="#100e0b" strokeWidth="1.15" />
         </g>
       </g>
     </svg>
