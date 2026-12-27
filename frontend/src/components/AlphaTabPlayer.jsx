@@ -10,6 +10,7 @@ import { useCoop } from '../context/CoopContext'
 import { toggleAutoTakePanel, togglePreviewHidden, useAutoTakePanelHidden } from '../hooks/useCameraCapture'
 import { IconPlay, IconPause, IconStop, IconDrum, IconReset, IconLoop, IconClose, IconWarning, IconMusicNote, IconTrash } from './icons'
 import { paintBarHeat, clearBarHeat, paintLoopRange, paintBarNotes, BAR_NOTE_CLASS } from './barHeatOverlay'
+import { barAt, barStart, playOrder, rangeTicks } from '../utils/barTimeline'
 import { RAMP_GRADIENT_CSS, makeIntensityAt, songProgress, LEARNED_PLAYS } from '../utils/practiceHeat'
 import { getCoopSongHeat, getCoopSongPeerTakes } from '../api/coop'
 import { useAuth } from '../context/AuthContext'
@@ -376,6 +377,18 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
 
   // Bar positions: array of { index: number, start: number (tick) }
   const barPositionsRef = useRef([])
+  // Takty w kolejności grania (z repetycjami) — wszystko, co przelicza takt ↔ tick, idzie tędy
+  const orderRef = useRef({ key: null, bars: null, list: [] })
+  const getOrder = () => {
+    const at = apiRef.current
+    const o = orderRef.current
+    const key = at?.tickCache ?? null
+    if (o.key !== key || o.bars !== barPositionsRef.current) {
+      orderRef.current = { key, bars: barPositionsRef.current, list: playOrder(key, at?.score, barPositionsRef.current) }
+    }
+    return orderRef.current.list
+  }
+  const barStartTick = (bar) => barStart(getOrder(), bar, loopOnRef.current ? apiRef.current?.playbackRange : null)
 
   // Refy do użycia w handlerze klawiszy (bez stale closures)
   const readyRef = useRef(false)
@@ -998,14 +1011,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           // kursorem — zwykłe granie liczy się tak samo jak pętle.
           const tick = e.currentTick
           if (tick != null) {
-            const bars = barPositionsRef.current
-            let bar = currentBarRef.current
-            for (let i = bars.length - 1; i >= 0; i--) {
-              if (tick >= bars[i].start) {
-                bar = i + 1
-                break
-              }
-            }
+            const bar = barAt(getOrder(), tick) ?? currentBarRef.current
             // Skok wstecz to zawinięcie pętli albo przewinięcie — bez tego
             // pętla na jednym takcie nie zliczyłaby się ani razu (numer taktu
             // się nie zmienia). Doliczamy od razu, żeby kolor reagował na
@@ -1310,7 +1316,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     registerSeek?.((bar) => {
       const api = apiRef.current
       if (!api) return
-      const startTick = barPositionsRef.current[bar - 1]?.start
+      const startTick = barStartTick(bar)
       if (startTick == null) return
       api.tickPosition = startTick
       if (!playingRef.current) api.playPause()
@@ -1598,7 +1604,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     const bars = barPositionsRef.current
     if (!api || !bars.length) return
     const target = Math.max(1, Math.min(bars.length, bar))
-    const tick = bars[target - 1]?.start
+    const tick = barStartTick(target)
     if (tick == null) return
     api.tickPosition = tick
     currentBarRef.current = target
@@ -1777,10 +1783,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   const barAtTick = (tick) => {
     const bars = barPositionsRef.current
     if (tick == null || !bars.length) return currentBarRef.current || 1
-    for (let i = bars.length - 1; i >= 0; i--) {
-      if (tick >= bars[i].start) return i + 1
-    }
-    return 1
+    return barAt(getOrder(), tick) ?? 1
   }
 
   // Tempo obowiązujące na początku danego taktu. Utwory miewają zmiany tempa
@@ -1924,8 +1927,9 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     if (!at) return
     const bars = barPositionsRef.current
     if (!bars.length) return
-    const startTick = bars[start - 1]?.start ?? 0
-    const endTick = bars[end - 1]?.end ?? bars[bars.length - 1].end
+    // null = zakres, którego alphaTab nigdy nie gra po kolei (np. volta) → sam takt początkowy
+    const { startTick, endTick } = rangeTicks(getOrder(), start, end)
+      ?? rangeTicks(getOrder(), start, start) ?? { startTick: 0, endTick: bars[bars.length - 1].end }
     // Ustawienie playbackRange przeskakuje na jego początek — przy zmianie
     // zakresu w trakcie grania (drag, [ ] { }) zostajemy tam, gdzie byliśmy,
     // o ile to wciąż w środku pętli.
@@ -2001,7 +2005,10 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
       setLoopOn(false)
       loopOnRef.current = false
     }
-    const tick = at.tickCache?.getBeatStart(beat) ?? barPositionsRef.current[bar - 1]?.start
+    // getBeatStart zna tylko pierwsze przejście; w pętli za repetycją przesuwamy na to, które gra
+    const barTick = barStartTick(bar)
+    const beatTick = at.tickCache?.getBeatStart(beat)
+    const tick = beatTick != null && barTick != null ? beatTick + barTick - barStart(getOrder(), bar) : barTick
     if (tick == null) return
     at.tickPosition = tick
     currentBarRef.current = bar
@@ -2194,7 +2201,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
   // Klik w notatkę na liście → skok do taktu + jej edycja
   const jumpToNote = (bar) => {
     const api = apiRef.current
-    const tick = barPositionsRef.current[bar - 1]?.start
+    const tick = barStartTick(bar)
     if (api && tick != null) {
       api.tickPosition = tick
       currentBarRef.current = bar
@@ -2216,7 +2223,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     setShowRiffs(false)
 
     const api = apiRef.current
-    const tick = barPositionsRef.current[start - 1]?.start
+    const tick = barStartTick(start)
     if (api && tick != null) {
       api.tickPosition = tick
       requestAnimationFrame(() => { try { api.scrollToCursor?.() } catch {} })

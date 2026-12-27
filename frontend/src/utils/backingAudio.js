@@ -8,8 +8,22 @@ const HARD_MS = 120            // powyżej: przeskok zamiast doganiania
 const SOFT_GAIN = 1 / 2000     // ile prędkości za każdą ms dryfu (10 ms → +0,5%)
 const SOFT_MAX = 0.04
 
+/** Długość taktu w ms wg tempa zapisanego w tabie (ze zmianami w środku taktu). */
+function nominalMs(m) {
+  const ch = m.tempoChanges?.length ? m.tempoChanges : [{ tick: m.start, tempo: 120 }]
+  let ms = 0
+  for (let i = 0; i < ch.length; i++) {
+    const from = i === 0 ? m.start : ch[i].tick
+    const to = ch[i + 1]?.tick ?? m.end
+    ms += Math.max(0, to - from) / QUARTER * 60000 / ch[i].tempo
+  }
+  return ms
+}
+
+const JUMP_RATIO = 0.1   // takt dłuższy/krótszy o tyle od reszty filmu = przeskok, nie zmiana tempa
+
 /** Odcinki tabu w kolejności grania (z powtórkami) z czasami w filmie. */
-function buildSegments(tickCache, syncPoints) {
+export function buildSegments(tickCache, syncPoints) {
   const byKey = new Map()
   for (const p of syncPoints || []) {
     if ((p.barPosition ?? 0) !== 0) continue
@@ -21,19 +35,24 @@ function buildSegments(tickCache, syncPoints) {
     const idx = m.masterBar.index
     const occ = seen.get(idx) ?? 0
     seen.set(idx, occ + 1)
-    segs.push({ start: m.start, end: m.end, ms: byKey.get(`${idx}:${occ}`) })
+    segs.push({ start: m.start, end: m.end, nominal: nominalMs(m), ms: byKey.get(`${idx}:${occ}`) })
   }
-  // ms końca odcinka = start następnego; ostatni ekstrapolowany tempem poprzedniego
-  for (let i = 0; i < segs.length; i++) {
-    const s = segs[i]
-    const next = segs[i + 1]
-    if (next?.ms != null) s.msEnd = next.ms
-    else if (s.ms != null && i > 0 && segs[i - 1].ms != null) {
-      const prev = segs[i - 1]
-      const msPerTick = (s.ms - prev.ms) / Math.max(1, prev.end - prev.start)
-      s.msEnd = s.ms + msPerTick * (s.end - s.start)
-    }
-  }
+  // Koniec odcinka = start następnego. Gdy film ma takty, których nie ma w tabie (albo odwrotnie),
+  // następny punkt leży daleko i cały przeskok wchodził w jeden takt — audio grało tam nawet 4× szybciej.
+  // Taki takt gra więc w zwykłym tempie filmu, a przeskok robi seek na granicy taktu.
+  const ratios = []
+  segs.forEach((s, i) => {
+    const next = segs[i + 1]?.ms
+    if (s.ms != null && next != null) ratios.push((next - s.ms) / s.nominal)
+  })
+  const typical = ratios.length ? ratios.sort((a, b) => a - b)[ratios.length >> 1] : 1
+  segs.forEach((s, i) => {
+    if (s.ms == null) return
+    const next = segs[i + 1]?.ms
+    const ratio = next == null ? null : (next - s.ms) / s.nominal
+    const jump = ratio == null || Math.abs(ratio / typical - 1) > JUMP_RATIO
+    s.msEnd = jump ? s.ms + typical * s.nominal : next
+  })
   return segs.filter(s => s.ms != null && s.msEnd != null && s.msEnd > s.ms)
 }
 
