@@ -226,6 +226,7 @@ guitar_tab/
 | `N` | Note for the current bar |
 | `D` | Duet (coop) — pod tabem gra nagranie kolegi z tego utworu, idzie za kursorem |
 | `E` | Edycja tabu — klik w nutę, `0–9` próg (dwie cyfry szybko = 10–30), `←/→` beat, `Ctrl+←/→` takt, `↑/↓` struna, `Del` nuta, `Shift+Del` beat, `I` wstaw pauzę, `−`/`+` wartość, `.` kropka, `R` pauza, `Ctrl+Z/Y` cofnij/ponów, `Ctrl+S` zapisz (.gp, stary plik do `media/songs/backups/`) |
+| `G` | Nowy wygląd tabu (własny silnik, eksperyment) / alphaTab |
 | `W` | „Więcej” — edycja, notatki, zapisane pętle, głośność metronomu, film, statystyki |
 | `V` | Show / hide YouTube video |
 | `Y` | Backing track z YouTube zamiast syntezatora — audio filmu idzie za tabem (pętle, BPM, metronom działają) |

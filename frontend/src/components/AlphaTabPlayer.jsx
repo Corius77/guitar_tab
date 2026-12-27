@@ -20,6 +20,8 @@ import { makeTakeMapper, takeLabel } from '../utils/duetAudio'
 import { barsLabel } from '../utils/playerLink'
 import { useTabEditor } from '../hooks/useTabEditor'
 import TabEditPanel from './TabEditPanel'
+import TabView from '../tabengine/TabView'
+import { canRender } from '../tabengine/layout'
 import { startSession, endSession, getSavedLoops, createSavedLoop, deleteSavedLoop, getBarNotes, saveBarNote } from '../api/practice'
 
 const BPM_MIN = 20
@@ -387,6 +389,22 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
       orderRef.current = { key, bars: barPositionsRef.current, list: playOrder(key, at?.score, barPositionsRef.current) }
     }
     return orderRef.current.list
+  }
+  // Własny silnik tabów (eksperyment, G): rysuje zamiast alphaTaba, który dalej wczytuje plik i gra.
+  // engineRef = null, gdy widać alphaTab (też w trybie edycji, który pracuje na jego układzie).
+  const [ownEngine, setOwnEngine] = useState(() => localStorage.getItem('guitarTab.tabEngine') === 'own')
+  const [engineScore, setEngineScore] = useState(null)
+  const engineRef = useRef(null)
+  const toggleOwnEngine = () => setOwnEngine(prev => {
+    localStorage.setItem('guitarTab.tabEngine', prev ? 'alphatab' : 'own')
+    return !prev
+  })
+  const toggleOwnEngineRef = useRef(null)
+  toggleOwnEngineRef.current = toggleOwnEngine
+  const scrollToCursorRef = useRef(null)
+  scrollToCursorRef.current = () => {
+    if (engineRef.current) { engineRef.current.scrollToCursor(); return }
+    try { apiRef.current?.scrollToCursor?.() } catch {}
   }
   const barStartTick = (bar) => barStart(getOrder(), bar, loopOnRef.current ? apiRef.current?.playbackRange : null)
 
@@ -928,6 +946,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
         selectedTrackIndexRef.current = null
         scoreRef.current = null
         loadedSongRef.current = null
+        setEngineScore(null)
         midiLoadedRef.current = false
         pendingBarRef.current = null
         setShowRiffs(false)
@@ -997,6 +1016,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           if (isPlaying) startSessionIfNeededRef.current()
           if (takeTimelineRef.current) pushTimelinePointRef.current(at.tickPosition, isPlaying)
           followBackingRef.current(at.tickPosition, isPlaying)
+          engineRef.current?.setPosition(at.tickPosition, isPlaying, modifiedTempoRef.current)
         })
 
         at.playerPositionChanged.on((e) => {
@@ -1005,6 +1025,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           setEndTime(e.endTime)
           if (e.modifiedTempo > 0) modifiedTempoRef.current = e.modifiedTempo
           followBackingRef.current(e.currentTick, playingRef.current)
+          engineRef.current?.setPosition(e.currentTick, playingRef.current, modifiedTempoRef.current)
 
           // Aktualnie grany takt + zliczanie przejść przez takt.
           // Kolorowanie mierzy, ile razy takt faktycznie przeleciał pod
@@ -1125,6 +1146,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
             }
           }
           setSections?.(sectionList)
+          setEngineScore(score)
           const count = bars.length
           setTotalBars(count)
           if (editReload) {
@@ -1221,7 +1243,9 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
               // Kursor nad paskiem narzędzi / poza oknem → bierzemy skraj widoku
               const y = Math.min(Math.max(d.y, top + 1), bottom - 1)
               const lookup = apiRef.current?.renderer?.boundsLookup
-              const beat = lookup?.getBeatAtPos(d.x - rect.left, y - rect.top)
+              const beat = engineRef.current
+                ? engineRef.current.beatAt(d.x, y)
+                : lookup?.getBeatAtPos(d.x - rect.left, y - rect.top)
               if (beat) dragToBar(d, beat.voice.bar.index + 1)
             }
           }
@@ -1322,7 +1346,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
       if (!playingRef.current) api.playPause()
       // Przewiń widok do taktu po tym, jak kursor zdąży się przesunąć na nową
       // pozycję (tickPosition aktualizuje kursor asynchronicznie).
-      requestAnimationFrame(() => { try { api.scrollToCursor?.() } catch {} })
+      requestAnimationFrame(() => { scrollToCursorRef.current() })
     })
     return () => { clearPlayer?.() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -1499,6 +1523,11 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           break
 
         // ── Menu „Więcej” ────────────────────────────────────────────
+        case 'g':
+        case 'G':
+          toggleOwnEngineRef.current()
+          break
+
         case 'w':
         case 'W':
           setShowMore(prev => !prev)
@@ -1608,7 +1637,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     if (tick == null) return
     api.tickPosition = tick
     currentBarRef.current = target
-    requestAnimationFrame(() => { try { api.scrollToCursor?.() } catch {} })
+    requestAnimationFrame(() => { scrollToCursorRef.current() })
   }
   seekToBarRef.current = seekToBar
 
@@ -2205,7 +2234,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     if (api && tick != null) {
       api.tickPosition = tick
       currentBarRef.current = bar
-      requestAnimationFrame(() => { try { api.scrollToCursor?.() } catch {} })
+      requestAnimationFrame(() => { scrollToCursorRef.current() })
     }
     openNoteEditor(bar)
   }
@@ -2226,8 +2255,42 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     const tick = barStartTick(start)
     if (api && tick != null) {
       api.tickPosition = tick
-      requestAnimationFrame(() => { try { api.scrollToCursor?.() } catch {} })
+      requestAnimationFrame(() => { scrollToCursorRef.current() })
     }
+  }
+
+  // ── Własny silnik tabów ───────────────────────────────────────────────────
+  const engineTracks = useMemo(() => {
+    if (!engineScore) return null
+    return selectedTrackIndex == null ? engineScore.tracks : [engineScore.tracks[selectedTrackIndex]].filter(Boolean)
+  }, [engineScore, selectedTrackIndex])
+  const engineOn = ownEngine && ready && !editor.editing && canRender(engineTracks)
+  // Ukryty alphaTab nie może przewijać widoku za swoim (niewidocznym) kursorem
+  useEffect(() => {
+    const at = apiRef.current
+    if (!at) return
+    const none = () => {}
+    at.customScrollHandler = engineOn
+      ? { forceScrollTo: none, onBeatCursorUpdating: none, [Symbol.dispose]: none } : undefined
+  }, [engineOn, engineScore])
+  // Ta sama reguła co w repaintBarHeat, tylko jako dane
+  const engineHeat = useMemo(() => {
+    if (!engineOn || !barHeatOn) return null
+    const peer = heatPeer ? peerHeats.find(p => p.peer === heatPeer) : null
+    const plays = peer ? peer.bar_plays || {} : stats?.measure_heat || {}
+    const liveBars = peer ? null : liveBarsRef.current
+    return {
+      at: makeIntensityAt({ measure_heat: plays }, liveBars),
+      markCold: Object.keys(plays).length > 0 || !!liveBars?.size,
+    }
+  }, [engineOn, barHeatOn, stats, liveBarsTick, heatPeer, peerHeats]) // eslint-disable-line react-hooks/exhaustive-deps
+  const wholeSongRange = loopStart === 1 && loopEnd === totalBars
+  // Te same zdarzenia, które śle alphaTab — klik, drag i Shift+klik obsługuje jeden kod
+  const sendEnginePointer = (type, beat, originalEvent) => {
+    if (type === 'Move' && !dragRef.current) return
+    const ev = new CustomEvent(`alphaTab.beatMouse${type}`, { detail: beat })
+    ev.originalEvent = originalEvent
+    containerRef.current?.dispatchEvent(ev)
   }
 
   // ── Wejście z linku (utils/playerLink.js): pętla, tempo, duet ─────────────
@@ -2240,8 +2303,8 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
     setTimeout(() => {
       const at = apiRef.current
       if (!at || playingRef.current || currentBarRef.current !== bar) return
-      const drawn = (at.boundsLookup ?? at.renderer?.boundsLookup)?.findMasterBarByIndex?.(bar - 1)
-      if (drawn) { try { at.scrollToCursor?.() } catch {} }
+      const drawn = engineRef.current || (at.boundsLookup ?? at.renderer?.boundsLookup)?.findMasterBarByIndex?.(bar - 1)
+      if (drawn) { scrollToCursorRef.current() }
       else if (tries < 12) scrollToLinkedBarRef.current?.(bar, tries + 1)
     }, 400)
   }
@@ -2659,6 +2722,8 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
             { title: 'Tab', items: [
               canEdit && { label: 'Edytuj tab', keys: 'E', on: editor.editing, disabled: !ready,
                 title: 'Klik w nutę, cyfry wpisują próg, strzałki przesuwają', onClick: toggleEdit },
+              { label: 'Nowy wygląd tabu', badge: 'test', keys: 'G', on: ownEngine,
+                title: 'Własny silnik rysowania (eksperyment). Edycja tabu zawsze otwiera stary widok.', onClick: toggleOwnEngine },
               { label: 'Riffy', disabled: !ready, title: 'Powtórzenia i warianty', onClick: () => setShowRiffs(true) },
               { label: 'Skróty klawiszowe', keys: '?', onClick: () => setShowShortcuts(true) },
             ] },
@@ -2823,7 +2888,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
       </div>
 
       {/* Score */}
-      <div className="at-score-wrapper">
+      <div className={`at-score-wrapper ${engineOn ? 'at-score-wrapper--own' : ''}`}>
         {loading && !error && (
           <div className="at-overlay">
             <div className="at-spinner" />
@@ -2831,6 +2896,20 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           </div>
         )}
         {error && <div className="at-overlay at-error"><span><IconWarning /> {error}</span></div>}
+        {engineOn && (
+          <TabView
+            ref={engineRef}
+            score={engineScore}
+            tracks={engineTracks}
+            heat={engineHeat}
+            loop={wholeSongRange && !loopOn ? null : { start: loopStart, end: loopEnd, on: loopOn }}
+            notes={barNotes}
+            onNote={(bar) => openNoteEditorRef.current?.(bar)}
+            getOrder={getOrder}
+            getPosition={() => ({ tick: apiRef.current?.tickPosition ?? 0, playing: playingRef.current, tempo: modifiedTempoRef.current })}
+            onPointer={sendEnginePointer}
+          />
+        )}
         <div ref={containerRef} className={`at-surface ${loading ? 'is-loading' : ''}`} />
       </div>
     </div>

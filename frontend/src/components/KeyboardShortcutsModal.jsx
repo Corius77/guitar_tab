@@ -14,6 +14,7 @@ const SHORTCUTS = [
       { keys: ['→'], label: 'Takt naprzód' },
       { keys: ['Shift', '←→'], label: 'Skok o 4 takty' },
       { keys: ['Home'], label: 'Początek pętli / utworu' },
+      { keys: ['G'], label: 'Nowy wygląd tabu (własny silnik, test) / alphaTab' },
       { keys: ['W'], label: 'Menu „Więcej” w dolnym pasku' },
     ],
   },

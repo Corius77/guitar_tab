@@ -411,6 +411,11 @@
 .at-surface > * { display: block; }
 
 /* ── Ślady ćwiczeń — kolor taktów na tabulaturze ─────────────── */
+/* Własny silnik tabów: alphaTab zostaje pod spodem (gra i liczy ticki), tylko niewidoczny.
+   Szerokość musi mieć normalną, inaczej wstrzymuje renderowanie. */
+.at-score-wrapper--own { background: #15110c; padding: 6px 12px 0; }
+.at-score-wrapper--own .at-surface { position: absolute; left: 0; right: 0; top: 0; height: 0; overflow: hidden; visibility: hidden; }
+
 /* Warstwa dzieli układ współrzędnych z alphaTabowym .at-cursors (oba są
    pierwszym dzieckiem kontenera, oba position:absolute bez left/top).
    z-index 1 → nad nutami, ale pod kursorem (który siedzi na 1000). */
@@ -1013,3 +1018,6 @@
 .at-challenge--done { background: #20240f; border-color: var(--green); }
 .at-challenge-muted { color: var(--text-2); }
 .at-challenge-close { margin-left: auto; background: none; border: none; color: var(--text-2); cursor: pointer; }
+
+/* Wczytywanie/błąd nad własnym silnikiem: ciemna zasłona zamiast kremowej */
+.at-score-wrapper--own .at-overlay { background: #15110ce6; color: var(--text); }

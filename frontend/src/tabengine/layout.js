@@ -1,0 +1,324 @@
+// Własny silnik tabów (eksperyment): model alphaTaba → gotowe współrzędne. Czysta funkcja, bez DOM.
+// Wczytanie pliku i dźwięk zostają w alphaTab; stąd wychodzi tylko rysunek (TabView.jsx).
+//
+// Poziomo: takt dzieli się na „chwile” (slices) — różne momenty startu beatów we wszystkich ścieżkach.
+// Szerokość chwili rośnie wolniej niż jej długość, a potem system jest rozciągany do pełnej szerokości.
+// Pionowo: nad strunami są pasma (lanes) na efekty i każde zajmuje miejsce tylko tam, gdzie jest użyte.
+
+export const GAP = 14            // odstęp między strunami
+const Q = 960                    // ticki na ćwierćnutę
+const PAD_X = 14
+const LANE = 14
+const BEND_H = 22
+const RHYTHM_H = 36
+const CHAR_W = 7.6
+
+const LANES = ['chord', 'text', 'pick', 'tech', 'harm', 'vib', 'ring', 'pm']
+const HARM = { 1: 'N.H.', 2: 'A.H.', 3: 'P.H.', 4: 'T.H.', 5: 'S.H.', 6: 'Fdbk' }
+
+// Perkusja: wiersz od góry i czy to talerz (×), wg numeru MIDI
+const DRUM_ROW = (m) => {
+  if ([49, 52, 55, 57, 51, 53, 59].includes(m)) return [0, true]
+  if ([42, 44, 46].includes(m)) return [1, true]
+  if ([48, 50].includes(m)) return [2, false]
+  if ([37, 38, 39, 40].includes(m)) return [3, m === 37]
+  if ([41, 43, 45, 47].includes(m)) return [4, false]
+  if ([35, 36].includes(m)) return [5, false]
+  return [2, true]
+}
+
+const stavesOf = (tracks) => tracks.flatMap(t => t.staves.filter(s => s.isPercussion || s.isStringed)
+  .map((s, i) => ({ track: t, staff: s, first: i === 0, n: s.isPercussion ? 6 : s.tuning.length })))
+
+/** Czy jest co rysować (klawisze bez strun tabu nie mają). */
+export const canRender = (tracks) => !!tracks?.length && stavesOf(tracks).length > 0
+
+export function bendLabel(v) {
+  const whole = Math.floor(v / 4)
+  const part = ['', '¼', '½', '¾'][Math.round(v) % 4]
+  return v === 4 ? 'full' : `${whole || ''}${part}` || '0'
+}
+
+function noteText(n) {
+  if (n.isDead) return '×'
+  const t = String(n.fret)
+  if (n.isTieDestination || n.isGhost) return `(${t})`
+  return n.isHarmonic ? `<${t}>` : t
+}
+
+const realBeats = (bar) => bar.voices.flatMap((v, vi) => (v.isEmpty && vi > 0 ? [] : v.beats.map(b => ({ b, vi }))))
+
+/** Naturalne wymiary taktu: chwile, stałe marginesy, znaki na początku i końcu. */
+function measure(mb, prev, staves, firstOfAll) {
+  const len = mb.calculateDuration()
+  const at = new Map([[0, { t: 0, min: 0, grace: 0 }]])
+  for (const st of staves) {
+    const bar = st.staff.bars[mb.index]
+    if (!bar) continue
+    for (const { b } of realBeats(bar)) {
+      if (b.graceType) continue
+      const s = at.get(b.displayStart) ?? { t: b.displayStart, min: 0, grace: 0 }
+      const chars = st.staff.isPercussion ? 1 : Math.max(0, ...b.notes.map(n => noteText(n).length))
+      s.min = Math.max(s.min, chars * CHAR_W + 9)
+      let g = 0
+      for (let p = b.previousBeat; p?.graceType; p = p.previousBeat) g++
+      s.grace = Math.max(s.grace, g)
+      at.set(b.displayStart, s)
+    }
+  }
+  const slices = [...at.values()].filter(s => s.t < len || s.t === 0).sort((a, b) => a.t - b.t)
+  slices.forEach((s, i) => {
+    const dur = Math.max(1, (slices[i + 1]?.t ?? len) - s.t)
+    s.w = Math.max(s.min, 46 * (dur / Q) ** 0.55)
+    s.gw = s.grace * 15
+  })
+  const showTs = !prev || prev.timeSignatureNumerator !== mb.timeSignatureNumerator
+    || prev.timeSignatureDenominator !== mb.timeSignatureDenominator
+  const left = 15 + (mb.isRepeatStart ? 12 : 0) + (showTs ? 24 : 0) + (firstOfAll ? 4 : 0)
+  const right = mb.repeatCount > 0 ? 14 : 4
+  return {
+    mb, index: mb.index, len, slices, showTs,
+    left, right, fixed: left + right + slices.reduce((a, s) => a + s.gw, 0),
+    flex: slices.reduce((a, s) => a + s.w, 0),
+  }
+}
+
+/** Beaty jednego głosu → grupy belek (w obrębie miary; pauza i ćwierćnuta przerywają). */
+function beamGroups(items, mb) {
+  const compound = mb.timeSignatureDenominator === 8 && mb.timeSignatureNumerator % 3 === 0
+  const unit = compound ? Q * 1.5 : Math.max(Q, Q * 4 / mb.timeSignatureDenominator)
+  const groups = []
+  let cur = null
+  for (const it of items) {
+    const beamable = it.dur >= 8 && !it.rest
+    const key = Math.floor(it.t / unit)
+    if (!beamable) { cur = null; continue }
+    if (cur && cur.key === key) cur.items.push(it)
+    else groups.push(cur = { key, items: [it] })
+  }
+  return groups
+}
+
+/**
+ * @param score  model alphaTaba
+ * @param tracks ścieżki do narysowania (jedna pod drugą)
+ * @param width  szerokość w px
+ * @param notes  { takt: tekst } — takty z notatką dostają miejsce nad sobą
+ */
+export function layoutScore(score, tracks, width, notes = {}) {
+  const staves = stavesOf(tracks)
+  const multi = staves.length > 1
+  const mbs = score.masterBars
+  const inner = width - PAD_X * 2
+  const measured = mbs.map((mb, i) => measure(mb, mbs[i - 1], staves, i === 0))
+
+  // Łamanie na systemy
+  const rows = []
+  for (const m of measured) {
+    const row = rows[rows.length - 1]
+    const need = m.fixed + m.flex
+    if (row && row.need + need <= inner) { row.bars.push(m); row.need += need }
+    else rows.push({ bars: [m], need })
+  }
+
+  const barPos = []
+  const noteAt = new Map()
+  const systems = []
+  let y = 10
+
+  rows.forEach((row, si) => {
+    const fixed = row.bars.reduce((a, b) => a + b.fixed, 0)
+    const flex = row.bars.reduce((a, b) => a + b.flex, 0)
+    const fill = (inner - fixed) / flex
+    // Ostatni, niepełny system nie rozjeżdża się na całą szerokość
+    const k = si === rows.length - 1 ? Math.min(fill, 1.35) : fill
+    let x = PAD_X
+    const sys = { index: si, y, bars: [], staves: [], arcs: [], slides: [] }
+
+    for (const m of row.bars) {
+      let cx = x + m.left
+      const slices = m.slices.map(s => {
+        cx += s.gw
+        const out = { t: s.t, x: cx + 4 }
+        cx += s.w * k
+        return out
+      })
+      const w = cx + m.right - x
+      const b = { index: m.index, mb: m.mb, x, w, sys: si, len: m.len, slices, showTs: m.showTs, tsX: x + 12 + (m.mb.isRepeatStart ? 12 : 0) + 7 }
+      sys.bars.push(b)
+      barPos[m.index] = b
+      x += w
+    }
+    sys.right = x
+
+    // Nagłówek systemu: sekcja/tempo, volta, notatki — tylko gdy występują
+    const has = (f) => sys.bars.some(f)
+    let top = 0
+    if (has(b => b.mb.section || b.mb.tempoAutomations?.length)) { top += 22; sys.sectionY = top - 7 }
+    if (has(b => notes[b.index + 1])) { sys.noteY = top; top += 21 }
+    if (has(b => b.mb.alternateEndings)) { sys.voltaY = top + 3; top += 18 }
+    sys.numY = top + 10
+    top += 14
+
+    for (const st of staves) {
+      const s = { ...st, beats: [], runs: [], groups: [], rhythm: [], bends: [] }
+      const used = new Set()
+      const runs = {}
+      const mark = (lane, label, x0, x1, join) => {
+        used.add(lane)
+        const last = runs[lane]
+        if (join && last && last.open && last.label === label) { last.x1 = x1; last.n++; return }
+        s.runs.push(runs[lane] = { lane, label, x0, x1, n: 1, open: join })
+      }
+      for (const b of sys.bars) {
+        const bar = st.staff.bars[b.index]
+        if (!bar) continue
+        const byVoice = new Map()
+        for (const { b: beat, vi } of realBeats(bar)) {
+          const grace = !!beat.graceType
+          let host = beat
+          let gi = 0
+          while (host?.graceType) { host = host.nextBeat; gi++ }
+          const slice = b.slices.find(z => z.t === (host?.voice.bar === bar ? host.displayStart : beat.displayStart)) ?? b.slices[0]
+          const bx = slice.x - gi * 15
+          const item = {
+            beat, vi, x: bx, grace, t: beat.displayStart, dur: beat.duration, dots: beat.dots,
+            rest: beat.isRest || beat.notes.length === 0, notes: [], bar: b.index,
+            tuplet: beat.hasTuplet ? beat.tupletNumerator : 0,
+          }
+          // pusty takt = jedna pauza na środku
+          if (item.rest && bar.voices[vi].beats.length === 1) { item.fullBar = true; item.x = b.x + b.w / 2 }
+          for (const n of beat.notes) {
+            let ny
+            let text
+            let kind = ''
+            if (st.staff.isPercussion) {
+              const midi = st.track.percussionArticulations?.[n.percussionArticulation]?.outputMidiNumber ?? n.percussionArticulation
+              const [r, cym] = DRUM_ROW(midi)
+              ny = r * GAP
+              text = cym ? '×' : '●'
+            } else {
+              ny = (st.n - n.string) * GAP
+              text = noteText(n)
+              if (n.isDead) kind = 'dead'
+              else if (n.isTieDestination || n.isGhost) kind = 'soft'
+            }
+            const no = { n, y: ny, text, kind, w: text.length * CHAR_W * (grace ? 0.78 : 1), accent: n.accentuated }
+            item.notes.push(no)
+            noteAt.set(n, { sys: si, stave: sys.staves.length, x: bx, y: ny, w: no.w })
+            if (n.hasBend && n.bendPoints?.length) s.bends.push({ x: bx + no.w / 2, y: ny, type: n.bendType, pts: n.bendPoints.map(p => p.value) })
+          }
+          s.beats.push(item)
+          if (!grace && !item.fullBar) {
+            if (!byVoice.has(vi)) byVoice.set(vi, [])
+            byVoice.get(vi).push(item)
+          }
+
+          const end = bx + 14
+          const any = (f) => beat.notes.some(f)
+          const span = (lane, on, label) => { if (on) mark(lane, label, bx - 5, end, true); else if (runs[lane] && vi === 0) runs[lane].open = false }
+          if (!item.rest || vi === 0) {
+            span('pm', any(n => n.isPalmMute), 'P.M.')
+            span('ring', any(n => n.isLetRing), 'let ring')
+            span('vib', beat.vibrato || any(n => n.vibrato), '~')
+          }
+          const h = beat.notes.find(n => n.harmonicType)
+          if (h) mark('harm', HARM[h.harmonicType] ?? '', bx, end)
+          const tech = [beat.tap || any(n => n.isLeftHandTapped) ? 'T' : '', beat.slap ? 'S' : '', beat.pop ? 'P' : '',
+            beat.isTremolo ? 'trem.' : '', any(n => n.isTrill) ? 'tr' : '', any(n => n.isStaccato) ? '•' : '',
+            beat.hasWhammyBar ? `w/bar ${beat.whammyBarPoints?.length ? bendLabelSigned(beat.whammyBarPoints) : ''}` : '',
+            beat.brushType ? 'arp.' : ''].filter(Boolean).join(' ')
+          if (tech) mark('tech', tech, bx, end)
+          if (beat.pickStroke) mark('pick', beat.pickStroke === 1 ? 'V' : '⊓', bx, end)
+          if (beat.text) mark('text', beat.text, bx, end)
+          if (beat.hasChord && beat.chord?.name) mark('chord', beat.chord.name, bx, end)
+        }
+        // Rytm pod tabem: pierwszy niepusty głos (drugi miałby laseczki w tym samym miejscu)
+        const voice = [...byVoice.entries()].sort((p, q) => p[0] - q[0]).find(([, l]) => l.some(i => !i.rest))?.[1] ?? []
+        s.rhythm.push(...voice)
+        s.groups.push(...beamGroups(voice, b.mb))
+      }
+      if (multi && st.first) top += si === 0 ? 16 : 4
+      s.nameY = top - 4
+      s.lanes = {}
+      for (const l of LANES) if (used.has(l)) { s.lanes[l] = top + LANE - 4; top += LANE }
+      if (s.bends.length) { s.bendY = top + 6; top += BEND_H }
+      s.y = top + 8
+      s.bottom = s.y + (st.n - 1) * GAP
+      top = s.bottom + (st.staff.isPercussion ? RHYTHM_H - 2 : RHYTHM_H)
+      sys.staves.push(s)
+    }
+    sys.y0 = sys.staves[0].y
+    sys.y1 = sys.staves[sys.staves.length - 1].bottom
+    sys.heatY = top + 2
+    sys.h = top + 12
+    systems.push(sys)
+    y += sys.h + 16
+  })
+
+  // Łuki i slajdy — dopiero gdy znamy położenie obu nut (także przez koniec systemu)
+  const link = (list, a, b, extra) => {
+    const p = noteAt.get(a)
+    const q = noteAt.get(b)
+    if (!p) return
+    const push = (s, o) => systems[s][list].push({ stave: p.stave, y: p.y, y2: q?.y ?? p.y, ...o, ...extra })
+    if (q && q.sys === p.sys) push(p.sys, { x0: p.x + p.w / 2, x1: q.x - q.w / 2 })
+    else {
+      push(p.sys, { x0: p.x + p.w / 2, x1: q ? systems[p.sys].right - 4 : p.x + p.w / 2 + 16, cut: true })
+      if (q) systems[q.sys][list].push({ stave: q.stave, y: q.y, y2: q.y, x0: q.x - q.w / 2 - 14, x1: q.x - q.w / 2, cut: true, ...extra, label: '' })
+    }
+  }
+  for (const n of noteAt.keys()) {
+    if (n.beat.voice.bar.staff.isPercussion) continue
+    if (n.tieDestination && noteAt.has(n.tieDestination)) link('arcs', n, n.tieDestination, { label: '' })
+    if (n.hammerPullDestination) link('arcs', n, n.hammerPullDestination, { label: n.hammerPullDestination.fret >= n.fret ? 'H' : 'P' })
+    if (n.slideOutType === 1 || n.slideOutType === 2) {
+      const d = n.slideTarget
+      link('slides', n, d, { dir: d && d.fret < n.fret ? -1 : 1 })
+      if (n.slideOutType === 2 && d) link('arcs', n, d, { label: '' })
+    } else if (n.slideOutType) {
+      const p = noteAt.get(n)
+      systems[p.sys].slides.push({ stave: p.stave, y: p.y, x0: p.x + p.w / 2, x1: p.x + p.w / 2 + 14, dir: n.slideOutType === 3 || n.slideOutType === 6 ? 1 : -1 })
+    }
+    if (n.slideInType) {
+      const p = noteAt.get(n)
+      systems[p.sys].slides.push({ stave: p.stave, y: p.y, x0: p.x - p.w / 2 - 13, x1: p.x - p.w / 2, dir: n.slideInType === 1 ? 1 : -1 })
+    }
+  }
+
+  return { width, height: y + 6, systems, bars: barPos, staves }
+}
+
+function bendLabelSigned(points) {
+  const v = points.reduce((a, p) => (Math.abs(p.value) > Math.abs(a) ? p.value : a), 0)
+  return `${v < 0 ? '−' : ''}${bendLabel(Math.abs(v))}`
+}
+
+/** Pozycja kursora: takt (0-indexed) + ticki od jego początku → { x, sys }. */
+export function xInBar(bar, rel) {
+  const s = bar.slices
+  let i = 0
+  while (i + 1 < s.length && s[i + 1].t <= rel) i++
+  const a = s[i]
+  const t1 = s[i + 1]?.t ?? bar.len
+  const x1 = s[i + 1]?.x ?? bar.x + bar.w
+  return a.x + Math.max(0, Math.min(1, (rel - a.t) / Math.max(1, t1 - a.t))) * (x1 - a.x)
+}
+
+/** Beat najbliżej punktu (współrzędne layoutu) — do kliknięć i przeciągania. */
+export function beatAtPoint(layout, px, py) {
+  const { systems } = layout
+  if (!systems.length) return null
+  const sys = systems.find(s => py < s.y + s.h + 8) ?? systems[systems.length - 1]
+  const bar = sys.bars.find(b => px < b.x + b.w) ?? sys.bars[sys.bars.length - 1]
+  const ly = py - sys.y
+  const st = sys.staves.find(s => ly < s.bottom + RHYTHM_H) ?? sys.staves[sys.staves.length - 1]
+  let best = null
+  let dist = Infinity
+  for (const it of st.beats) {
+    if (it.bar !== bar.index || it.grace) continue
+    const d = Math.abs(it.x - px)
+    if (d < dist) { dist = d; best = it.beat }
+  }
+  return best ?? st.staff.bars[bar.index]?.voices[0]?.beats[0] ?? null
+}

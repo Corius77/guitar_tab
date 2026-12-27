@@ -1,0 +1,58 @@
+/* Własny silnik tabów — kolory apki, ciemna kartka */
+.te-root { position: relative; width: 100%; cursor: pointer; color: var(--text); overflow: hidden; }
+.te-system { position: absolute; left: 0; right: 0; content-visibility: auto; }
+.te-svg { position: relative; display: block; overflow: visible; font-family: var(--font-sans); }
+
+.te-strings { stroke: #4b3f31; stroke-width: 1; fill: none; shape-rendering: crispEdges; }
+.te-barline { stroke: #6b5b47; stroke-width: 1; fill: none; shape-rendering: crispEdges; }
+.te-thick { stroke: var(--text-2); stroke-width: 3; fill: none; }
+.te-ink { fill: var(--text-2); }
+.te-stroke { stroke: var(--text-2); stroke-width: 1.3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.te-thin { stroke-width: 1; }
+.te-beam { stroke: var(--text-2); stroke-width: 3; fill: none; }
+
+.te-fret { font-size: 13.5px; font-weight: 600; text-anchor: middle; fill: var(--text); font-variant-numeric: tabular-nums; }
+.te-fret--soft { fill: var(--text-2); font-weight: 500; }
+.te-fret--dead { fill: var(--text-2); }
+.te-fret--grace { font-size: 10.5px; }
+.te-fret--accent { fill: #f0a070; }
+
+.te-section { font-family: var(--font-serif); font-size: 17px; font-weight: 600; fill: var(--accent); }
+.te-tempo { font-family: var(--font-sans); font-size: 12px; font-weight: 500; fill: var(--text-2); }
+.te-barnum { font-size: 10px; fill: #75664f; }
+.te-repeat { font-size: 11px; font-weight: 600; text-anchor: end; fill: var(--text-2); }
+.te-track { font-size: 12px; font-weight: 600; fill: var(--text-2); }
+.te-tuning { font-size: 9px; text-anchor: middle; fill: #75664f; }
+.te-ts text { font-family: var(--font-serif); font-size: 23px; font-weight: 600; text-anchor: middle; fill: var(--text-2); }
+.te-tuplet { font-size: 10px; font-style: italic; text-anchor: middle; fill: var(--text-2); }
+
+.te-lane text { font-size: 10.5px; fill: var(--text-2); }
+.te-lane path { stroke: #6b5b47; fill: none; }
+.te-lane--chord text { font-size: 12.5px; font-weight: 600; fill: var(--text); }
+.te-lane--text text { font-style: italic; }
+.te-arc path, .te-bend path { stroke: var(--text-2); stroke-width: 1.2; fill: none; stroke-linecap: round; }
+.te-arc text, .te-bend text { font-size: 9.5px; text-anchor: middle; fill: var(--text-2); }
+.te-bend path { stroke: var(--accent); }
+.te-bend text { fill: #d99a72; }
+.te-volta path { stroke: var(--text-2); fill: none; }
+.te-volta text { font-size: 11px; fill: var(--text-2); }
+
+.te-heat { position: absolute; height: 4px; border-radius: 2px; opacity: 0.75; }
+.te-heat--cold { opacity: 1; background: repeating-linear-gradient(90deg, #3c3226 0 5px, transparent 5px 9px); }
+.te-loop { position: absolute; background: #6f93b014; border-radius: 4px; pointer-events: none; }
+.te-loop--on { background: #6f93b02e; }
+.te-loop--first { border-left: 3px solid #6f93b080; }
+.te-loop--last { border-right: 3px solid #6f93b080; }
+.te-loop--on.te-loop--first { border-left-color: var(--blue); }
+.te-loop--on.te-loop--last { border-right-color: var(--blue); }
+
+.te-curbar, .te-cursor { position: absolute; left: 0; top: 0; pointer-events: none; }
+.te-curbar { background: #b86a3e1c; border-radius: 4px; }
+.te-cursor { width: 2px; margin-left: -1px; border-radius: 1px; background: #e0834f; box-shadow: 0 0 10px #e0834faa; z-index: 2; }
+
+.te-note {
+  position: absolute; height: 18px; padding: 0 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 500 11px/18px var(--font-sans); color: #f0d9a8; text-align: left; cursor: pointer;
+  background: #3a2c17; border: none; border-left: 2px solid var(--accent); border-radius: 3px;
+}
+.te-note:hover { background: #4a3920; }
