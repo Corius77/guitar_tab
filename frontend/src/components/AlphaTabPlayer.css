@@ -13,8 +13,9 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
-  background: linear-gradient(180deg, #1c1813, #16120e);
+  position: relative;
+  padding: 8px 12px;
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
@@ -45,23 +46,9 @@
 .at-btn-play:not(:disabled):hover  { box-shadow: 0 0 12px #8aa05a30; border-color: #8aa05a60; }
 .at-btn-pause:not(:disabled):hover { box-shadow: 0 0 12px #ffd06030; border-color: #ffd06060; }
 
-/* ── Progress ────────────────────────────────────────────────── */
-.at-progress-bar {
-  flex: 1;
-  height: 5px;
-  background: var(--border);
-  border-radius: 3px;
-  overflow: hidden;
-  min-width: 80px;
-}
-
-.at-progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #8f4a28, var(--accent), #d99a6a);
-  border-radius: 3px;
-  transition: width 0.3s linear;
-  box-shadow: 0 0 6px #b86a3e55;
-}
+/* ── Postęp odtwarzania: linia na dolnej krawędzi paska ──────── */
+.at-progress-bar { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; }
+.at-progress-fill { height: 100%; background: var(--accent); transition: width 0.3s linear; }
 
 /* ── Label + range wrappers ──────────────────────────────────── */
 .at-control-label {
@@ -82,42 +69,6 @@
   padding: 0;
   box-shadow: none;
 }
-
-/* ── Shortcuts button ────────────────────────────────────────── */
-.at-btn-shortcuts {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-muted);
-  margin-left: auto;
-  width: 32px;
-  height: 32px;
-  font-family: inherit;
-  transition: color 0.15s, background 0.15s, border-color 0.15s;
-  letter-spacing: 0;
-}
-.at-btn-shortcuts:hover {
-  color: var(--text);
-  border-color: var(--border-2);
-}
-
-/* ── Riffs button ────────────────────────────────────────────── */
-.at-btn-riffs {
-  width: auto;
-  height: 32px;
-  padding: 0 12px;
-  gap: 6px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-muted);
-  margin-left: auto;
-  letter-spacing: 0.2px;
-}
-.at-btn-riffs:not(:disabled):hover {
-  color: var(--text);
-  border-color: var(--border-2);
-}
-/* Gdy jest przycisk riffów, "?" nie potrzebuje własnego marginesu */
-.at-btn-riffs + .at-btn-shortcuts { margin-left: 0; }
 
 /* ── Metronome ───────────────────────────────────────────────── */
 .at-metronome-group {
@@ -440,72 +391,27 @@
   gap: 8px;
 }
 
-.at-heat-source {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  overflow: hidden;
+/* Elementy paska nad tabem: jedna wysokość i jeden krój */
+.at-track-select-dropdown, .at-heat-toggle, .at-heat-source, .at-progress-chip {
+  height: 34px; box-sizing: border-box; border: 1px solid transparent; border-radius: var(--radius);
+  background: transparent; color: var(--text-2); font: 500 13px var(--font-sans); cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
+.at-heat-toggle:hover, .at-progress-chip:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
+.at-track-select-dropdown { background: var(--surface-2); border-color: var(--border); color: var(--text); padding: 0 10px; max-width: 220px; }
+.at-track-select-dropdown:hover { border-color: var(--border-2); }
+.at-track-select-dropdown:focus { outline: none; border-color: var(--accent); }
 
-.at-heat-source-btn {
-  background: var(--surface-3);
-  border: none;
-  color: var(--text-muted);
-  font-size: 10px;
-  padding: 3px 7px;
-  cursor: pointer;
-}
+.at-heat-toggle { display: inline-flex; align-items: center; gap: 9px; padding: 0 11px; flex-shrink: 0; }
+.at-heat-toggle--on { color: var(--text); }
+.at-heat-swatch { width: 44px; height: 6px; border-radius: 3px; background: var(--border-2); }
 
-.at-heat-source-btn + .at-heat-source-btn { border-left: 1px solid var(--border); }
+.at-heat-source { display: inline-flex; padding: 2px; border-color: var(--border); }
+.at-heat-source-btn { background: none; border: 0; border-radius: 6px; padding: 0 9px; color: var(--text-2); font: 500 12px var(--font-sans); cursor: pointer; }
 .at-heat-source-btn:hover { color: var(--text); }
-.at-heat-source-btn--on { background: var(--accent-dim); color: var(--text); }
+.at-heat-source-btn--on { background: var(--surface-3); color: var(--text); }
 
-.at-heat-toggle {
-  background: var(--surface-3);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text-muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  padding: 5px 9px;
-  line-height: 1;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, color 0.15s;
-  flex-shrink: 0;
-  font-family: inherit;
-}
-
-.at-heat-toggle:hover { background: #2a2218; border-color: var(--border-2); color: var(--text); }
-
-.at-heat-toggle--on {
-  background: #1b2417;
-  border-color: #5c845660;
-  color: #9dbf95;
-  box-shadow: 0 0 10px #5c845630;
-}
-
-.at-heat-legend {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.at-heat-legend-label {
-  font-size: 9px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-/* Tło wstrzykiwane z RAMP_GRADIENT_CSS — jedno źródło stopni (practiceHeat.js),
-   żeby legenda nie rozjechała się z washem na taktach. */
-.at-heat-legend-gradient {
-  width: 56px;
-  height: 6px;
-  border-radius: 3px;
-}
+.at-controls > .at-rec-toggle { margin-left: auto; }
 
 /* ── AlphaTab cursors ────────────────────────────────────────── */
 .at-cursor-bar {
@@ -787,39 +693,6 @@
 }
 .at-bar-note:hover { background: #fbe9b4; z-index: 1; }
 
-/* ── Track selector — grupa w dolnym pasku ───────────────────── */
-.at-track-select {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.at-track-select-label {
-  font-size: 12px;
-  color: var(--text-muted);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-}
-
-.at-track-select-dropdown {
-  background: var(--surface-3);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text-2);
-  font-size: 13px;
-  padding: 4px 8px;
-  cursor: pointer;
-  font-family: inherit;
-  max-width: 220px;
-}
-
-.at-track-select-dropdown:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-
 /* Solo / podkład — przyciski w dolnym pasku obok metronomu */
 .at-track-solo {
   background: var(--surface-3);
@@ -880,25 +753,10 @@
 }
 
 /* ── Pokrycie utworu + skok do nowego materiału ──────────────── */
-.at-progress-chip {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  background: var(--surface-3);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 4px 9px;
-  font-family: inherit;
-  color: var(--text-muted);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
-}
-.at-progress-chip:hover:not(:disabled) { background: #2a2218; border-color: var(--border-2); color: var(--text); }
+.at-progress-chip { display: inline-flex; align-items: center; gap: 8px; padding: 0 11px; white-space: nowrap; }
 .at-progress-chip:disabled { cursor: default; }
-.at-progress-chip-value { font-size: 12px; font-weight: 700; color: var(--text); }
-.at-progress-chip-label { font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; }
-.at-progress-chip-next { font-size: 11px; color: #d9a35b; }
+.at-progress-chip-value { font-weight: 600; color: var(--text); }
+.at-progress-chip-next { color: #d08a5e; }
 
 /* ── Zastój na pętli ─────────────────────────────────────────── */
 .at-loop-time {

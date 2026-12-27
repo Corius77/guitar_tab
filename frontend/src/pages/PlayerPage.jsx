@@ -381,14 +381,14 @@ export default function PlayerPage() {
       <div className="player-meta">
         <div className="player-title-area">
           <h1>{song.title}</h1>
-          <span className="player-artist">{song.artist}</span>
-          <span className="player-album">
-            {[
+          <p className="player-sub">
+            <span className="player-artist">{song.artist}</span>
+            {['',
               song.album, song.year, song.genre?.name, song.difficulty && DIFF_LABELS[song.difficulty],
               `${song.play_count.toLocaleString('pl-PL')} odtworzeń`,
               song.uploaded_by && song.uploaded_by !== user?.username && `od: ${song.uploaded_by}`,
-            ].filter(Boolean).join(' · ')}
-          </span>
+            ].filter((x, i) => i === 0 || x).join(' · ')}
+          </p>
         </div>
         <div className="song-actions">
           {song.videos?.length > 0 ? (

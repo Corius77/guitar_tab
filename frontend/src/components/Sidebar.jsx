@@ -4,7 +4,7 @@ import { usePlayer } from '../context/PlayerContext'
 import { useAuth } from '../context/AuthContext'
 import { useCoop } from '../context/CoopContext'
 import Logo from './Logo'
-import { IconPlay, IconBook, IconUsers, IconChartLine, IconSearch, IconPlus, IconMusicNote } from './icons'
+import { IconHome, IconBook, IconUsers, IconChartLine, IconSearch, IconPlus, IconMusicNote } from './icons'
 import './Sidebar.css'
 
 const ORDERING_OPTIONS = [
@@ -16,7 +16,7 @@ const ORDERING_OPTIONS = [
 ]
 
 const NAV = [
-  { to: '/', label: 'Dziś', Icon: IconPlay },
+  { to: '/', label: 'Dziś', Icon: IconHome },
   { to: '/journal', label: 'Dziennik', Icon: IconBook },
   { to: '/progress', label: 'Progresja', Icon: IconChartLine },
   { to: '/coop', label: 'Coop', Icon: IconUsers },
@@ -86,8 +86,8 @@ export default function Sidebar({ collapsed, onToggle }) {
 
       <div className="sb-nav">
         {NAV.map(({ to, label, Icon }) => (
-          <Link key={to} to={to} className={`sb-bottom-link ${location.pathname === to ? 'active' : ''}`}>
-            <Icon /> {label}{to === '/coop' && <CoopBadge />}
+          <Link key={to} to={to} className={`sb-tab ${location.pathname === to ? 'active' : ''}`}>
+            <Icon /><span>{label}</span>{to === '/coop' && <CoopBadge />}
           </Link>
         ))}
       </div>

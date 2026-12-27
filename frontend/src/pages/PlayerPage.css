@@ -54,11 +54,9 @@
 .player-meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: 16px;
-  margin-bottom: 18px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
 }
 
 .player-title-area {
@@ -66,28 +64,9 @@
   min-width: 200px;
 }
 
-.player-title-area h1 {
-  font-size: 30px;
-  font-weight: 800;
-  color: var(--text);
-  margin: 0 0 5px;
-  line-height: 1.15;
-  letter-spacing: -0.7px;
-}
-
-.player-artist {
-  display: block;
-  font-size: 16px;
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.player-album {
-  display: block;
-  font-size: 13px;
-  color: var(--text-muted);
-  margin-top: 3px;
-}
+.player-title-area h1 { font-size: 28px; font-weight: 600; color: var(--text); margin: 0 0 4px; line-height: 1.15; }
+.player-sub { margin: 0; font: 13px/1.5 var(--font-sans); color: var(--text-2); }
+.player-artist { font-weight: 600; font-size: 14px; color: var(--accent); }
 
 /* ── Akcje utworu (film, ⋯) ──────────────────────────────────── */
 .song-actions { display: flex; align-items: center; gap: 8px; }

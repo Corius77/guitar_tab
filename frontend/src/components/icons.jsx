@@ -58,6 +58,13 @@ export const IconMusicNote = (p) => (
 )
 
 // ── Nawigacja / akcje ──────────────────────────────────────────────────────
+export const IconHome = (p) => (
+  <Svg {...p}>
+    <path d="M3.5 11 12 4l8.5 7" />
+    <path d="M5.8 9.4V20h12.4V9.4" />
+    <path d="M10 20v-5.5h4V20" />
+  </Svg>
+)
 export const IconSearch = (p) => (
   <Svg {...p}>
     <circle cx="11" cy="11" r="7" />

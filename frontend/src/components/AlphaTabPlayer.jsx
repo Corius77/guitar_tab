@@ -8,7 +8,7 @@ import PlayerMoreMenu from './PlayerMoreMenu'
 import ChallengeStrip from './coop/ChallengeStrip'
 import { useCoop } from '../context/CoopContext'
 import { toggleAutoTakePanel, togglePreviewHidden, useAutoTakePanelHidden } from '../hooks/useCameraCapture'
-import { IconPlay, IconPause, IconStop, IconDrum, IconReset, IconLoop, IconClose, IconWarning, IconMusicNote, IconTrash } from './icons'
+import { IconPlay, IconPause, IconStop, IconDrum, IconReset, IconLoop, IconClose, IconWarning, IconTrash } from './icons'
 import { paintBarHeat, clearBarHeat, paintLoopRange, paintBarNotes, BAR_NOTE_CLASS } from './barHeatOverlay'
 import { barAt, barStart, playOrder, rangeTicks } from '../utils/barTimeline'
 import { RAMP_GRADIENT_CSS, makeIntensityAt, songProgress, LEARNED_PLAYS } from '../utils/practiceHeat'
@@ -2780,10 +2780,11 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
         {/* Wybór ścieżki (solo/podkład są w dolnym pasku przy transporcie) */}
         {ready && tracks.length > 1 && (
           <div className="at-track-select">
-            <label className="at-track-select-label" htmlFor="at-track-select-input">Ścieżka:</label>
             <select
               id="at-track-select-input"
               className="at-track-select-dropdown"
+              aria-label="Ścieżka"
+              title="Ścieżka"
               value={selectedTrackIndex ?? 'all'}
               onChange={handleTrackChange}
             >
@@ -2804,9 +2805,13 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
               className={`at-heat-toggle ${barHeatOn ? 'at-heat-toggle--on' : ''}`}
               onClick={toggleBarHeat}
               title={barHeatOn
-                ? 'Ukryj ślady ćwiczeń na tabulaturze (H)'
+                ? 'Ślady ćwiczeń: czerwone takty grane rzadko, zielone najczęściej. Klik ukrywa (H)'
                 : 'Pokoloruj takty wg tego, ile razem razy je przerabiałeś (H)'}
-            >ŚLADY</button>
+            >
+              Ślady
+              {/* legenda = te same stopnie koloru co takty */}
+              <span className="at-heat-swatch" style={barHeatOn ? { background: RAMP_GRADIENT_CSS } : undefined} />
+            </button>
 
             {barHeatOn && peerHeats.length > 0 && (
               <span className="at-heat-source" title="Czyje ślady pokazać — kolega ćwiczy ten sam plik tabu (coop)">
@@ -2825,17 +2830,6 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
               </span>
             )}
 
-            {barHeatOn && (
-              <span className="at-heat-legend" title="Czerwone — ćwiczone rzadko, zielone — najwięcej powtórzeń">
-                <span className="at-heat-legend-label">rzadko</span>
-                <span
-                  className="at-heat-legend-gradient"
-                  style={{ background: RAMP_GRADIENT_CSS }}
-                />
-                <span className="at-heat-legend-label">często</span>
-              </span>
-            )}
-
             {!heatPeer && progressInfo && progressInfo.played > 0 && (
               <button
                 className="at-progress-chip"
@@ -2846,7 +2840,6 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
                   : `Każdy takt zagrany co najmniej ${LEARNED_PLAYS}×`}
               >
                 <span className="at-progress-chip-value">{Math.round(progressInfo.coverage)}%</span>
-                <span className="at-progress-chip-label">utworu</span>
                 {progressInfo.nextNewBar != null
                   ? <span className="at-progress-chip-next">nowe od t. {progressInfo.nextNewBar} →</span>
                   : <span className="at-progress-chip-next">cały przerobiony</span>}
@@ -2855,7 +2848,7 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           </div>
         )}
 
-        {/* Progress */}
+        {/* Postęp odtwarzania — linia na dolnej krawędzi paska */}
         <div className="at-progress-bar">
           <div className="at-progress-fill" style={{ width: `${progress}%` }} />
         </div>
@@ -2872,20 +2865,6 @@ export default function AlphaTabPlayer({ fileUrl, songId, songTitle, stats, onSt
           disabled={!ready}
         />
 
-        {/* Analiza riffów */}
-        <button
-          className="at-btn at-btn-riffs"
-          onClick={() => setShowRiffs(true)}
-          disabled={!ready}
-          title="Analiza riffów — powtórzenia i warianty"
-        ><IconMusicNote /> Riffy</button>
-
-        {/* Skróty klawiszowe */}
-        <button
-          className="at-btn at-btn-shortcuts"
-          onClick={() => setShowShortcuts(true)}
-          title="Skróty klawiszowe (?)"
-        >?</button>
       </div>
 
       {/* Score */}

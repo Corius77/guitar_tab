@@ -33,9 +33,9 @@
 .sb-brand .logo-word { flex-shrink: 0; }
 
 .sb-collapse-btn {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--text-2);
+  background: none;
+  border: 1px solid transparent;
+  color: var(--text-muted);
   width: 28px;
   height: 28px;
   border-radius: var(--radius);
@@ -208,7 +208,20 @@
 .sb-loadmore:hover { background: var(--surface-3); color: var(--text); }
 
 /* ── Nawigacja: Dziś / Dziennik / Progresja / Coop ─────────────── */
-.sb-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.sb-nav {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px; margin: 2px 0 4px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+}
+.sb-tab {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 0 8px;
+  border-radius: 9px; color: var(--text-2); font: 500 11px var(--font-sans); text-decoration: none;
+  transition: background 0.12s, color 0.12s;
+}
+.sb-tab svg { font-size: 18px; stroke-width: 1.8; }
+.sb-tab:hover { background: var(--surface-2); color: var(--text); }
+.sb-tab.active { background: var(--surface-3); color: var(--text); }
+.sb-tab.active svg { color: var(--accent); }
+.sb-tab .sb-badge { position: absolute; top: 3px; right: 8px; }
 .sb-badge {
   margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
   background: var(--accent); color: #fff; font: 600 11px/18px var(--font-sans); text-align: center;
