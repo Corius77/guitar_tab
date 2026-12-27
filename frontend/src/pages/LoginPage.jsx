@@ -31,8 +31,8 @@ export default function LoginPage() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div className="auth-logo"><Logo size={48} /></div>
-        <h1>Zaloguj się do GuitarTab</h1>
+        <div className="auth-logo"><Logo height={120} worn /></div>
+        <h1>Zaloguj się</h1>
 
         <form onSubmit={handleSubmit}>
           <label>

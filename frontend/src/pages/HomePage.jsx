@@ -131,7 +131,7 @@ export default function HomePage() {
     return (
       <div className="welcome">
         <div className="welcome-inner">
-          <span className="welcome-icon"><Logo size={52} /></span>
+          <span className="welcome-icon"><Logo height={130} worn /></span>
           <h1>Witaj{user ? `, ${user.username}` : ''}</h1>
           <p className="welcome-sub">Dodaj plik Guitar Pro, a od razu zagrasz go z tabem.</p>
           {user

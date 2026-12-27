@@ -53,7 +53,7 @@ h1, h2, h3, h4 {
 }
 
 /* Tytuły, wykonawcy, nagłówki sekcji i liczby — też serif */
-.brand-name, .home-title, .song-count, .empty-state,
+.home-title, .song-count, .empty-state,
 .song-title, .song-artist, .song-album,
 .player-artist, .player-album,
 .pg-heading, .pg-section-title, .pg-song-title, .pg-song-artist,

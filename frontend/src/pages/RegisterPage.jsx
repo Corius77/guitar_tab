@@ -35,7 +35,7 @@ export default function RegisterPage() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div className="auth-logo"><Logo size={48} /></div>
+        <div className="auth-logo"><Logo height={120} worn /></div>
         <h1>Załóż konto</h1>
 
         <form onSubmit={handleSubmit}>

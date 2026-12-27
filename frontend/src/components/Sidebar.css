@@ -30,10 +30,7 @@
   text-decoration: none;
   min-width: 0;
 }
-.sb-brand .logo-mark { flex-shrink: 0; }
-/* kolor wprost, bo inaczej link bierze fiolet :visited z przeglądarki */
-.sb-brand .brand-name { color: var(--text); font-family: var(--font-serif); font-size: 19px; }
-.sb-brand .brand-name b { font-weight: inherit; color: var(--accent); }
+.sb-brand .logo-word { flex-shrink: 0; }
 
 .sb-collapse-btn {
   background: var(--surface-2);
